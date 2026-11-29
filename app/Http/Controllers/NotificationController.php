@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\NotificationsChanged;
 use App\Http\Controllers\Concerns\EnsuresApiOwnership;
 use App\Models\Notification;
+use App\Services\SafeBroadcastDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -79,6 +81,7 @@ class NotificationController extends Controller
         }
 
         $query->update(['read' => true, 'read_at' => now()]);
+        app(SafeBroadcastDispatcher::class)->dispatch(new NotificationsChanged($this->authUserId($request), 'bulk_read'));
 
         return response()->json(['message' => 'All marked as read']);
     }
@@ -161,6 +164,7 @@ class NotificationController extends Controller
         }
 
         Notification::where('user_id', $this->authUserId($request))->where('read', true)->delete();
+        app(SafeBroadcastDispatcher::class)->dispatch(new NotificationsChanged($this->authUserId($request), 'clear_read'));
 
         return response()->json(['message' => 'Read notifications cleared']);
     }

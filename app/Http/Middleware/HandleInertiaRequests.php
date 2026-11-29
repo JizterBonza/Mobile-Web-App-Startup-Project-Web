@@ -79,7 +79,7 @@ class HandleInertiaRequests extends Middleware
                 ];
             },
             'headerNotifications' => function () use ($user) {
-                if (! $user || ! in_array($user->user_type, [User::TYPE_SUPER_ADMIN, User::TYPE_ADMIN], true)) {
+                if (! $user) {
                     return null;
                 }
 

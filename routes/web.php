@@ -41,6 +41,10 @@ use App\Http\Controllers\PublicAppDownloadController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+Route::post('/broadcasting/auth', \App\Http\Controllers\BroadcastAuthorizationController::class)
+    ->middleware(['auth:web', 'session.valid', 'throttle:120,1'])
+    ->name('broadcasting.auth');
+
 Route::post('/dashboard/notifications/{id}/open', [NotificationController::class, 'open'])
     ->middleware(['auth', 'session.valid'])
     ->name('dashboard.notifications.open');

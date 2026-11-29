@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePage } from '@inertiajs/react'
 import { scheduleMessagingReload } from '../messaging/scheduleMessagingReload'
+import { subscribePrivate } from '../echo'
 
 /**
  * Header badge for vendor and owner/manager dashboards.
@@ -17,24 +18,19 @@ export function useMessagingUnread() {
     }, [serverCount])
 
     useEffect(() => {
-        if (!window.Echo || !user?.id) return undefined
+        if (!user?.id) return undefined
         if (user.user_type !== 'vendor' && user.user_type !== 'owner_manager') return undefined
 
         const channelName = `App.Models.User.${user.id}`
-        const channel = window.Echo.private(channelName)
-
-        channel.listen('.shop.message.sent', () => {
-            scheduleMessagingReload(['messaging'])
-        })
-        channel.listen('.shop.conversation.read', (payload) => {
-            if (Number(payload?.reader_user_id) === Number(user.id)) {
-                scheduleMessagingReload(['messaging'])
-            }
-        })
-
-        return () => {
-            window.Echo.leave(channelName)
-        }
+        const refresh = () => scheduleMessagingReload(['messaging'])
+        return subscribePrivate(channelName, {
+            '.shop.message.sent': refresh,
+            '.shop.conversation.read': (payload) => {
+                if (Number(payload?.reader_user_id) === Number(user.id)) {
+                    scheduleMessagingReload(['messaging'])
+                }
+            },
+        }, refresh)
     }, [user?.id, user?.user_type])
 
     return count
