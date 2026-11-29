@@ -21,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        require base_path('routes/channels.php');
+        \App\Models\Notification::observe(\App\Observers\NotificationObserver::class);
+
         OrderItem::updated(function (OrderItem $item) {
             if ($item->wasChanged('item_status')) {
                 app(ShopWalletService::class)->creditFromOrderItem($item);

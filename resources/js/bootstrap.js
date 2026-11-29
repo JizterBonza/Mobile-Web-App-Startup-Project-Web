@@ -12,4 +12,4 @@ window.axios.defaults.headers.common['Accept'] = 'application/json';
  * allow your team to quickly build robust real-time web applications.
  */
 
-import './echo';
+// Echo is initialized for the authenticated user by app.jsx, after Axios setup.

@@ -536,7 +536,7 @@ class ShopMessagingService
         $name = ($listing->is_bundle && filled($listing->bundle_name))
             ? $listing->bundle_name
             : ($gamefowl?->bloodline?->name ?: $gamefowl?->name ?: 'Gamefowl');
-        $price = round((float) $listing->price, 2);
+        $price = $listing->getCustomerUnitPrice();
 
         return [
             'listing_id' => (int) $listing->id,
@@ -736,18 +736,17 @@ class ShopMessagingService
         $recipients = $this->recipientUserIds($conversation);
 
         try {
-            $pending = broadcast(new ShopMessageSent(
+            app(SafeBroadcastDispatcher::class)->dispatch(new ShopMessageSent(
                 $conversation,
                 $message,
                 $this->formatBroadcastPayload($conversation, $message),
                 $recipients,
-            ));
-            unset($pending);
+            ), $conversation->getConnectionName());
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast shop message.', [
                 'conversation_id' => $conversation->id,
                 'message_id' => $message->id,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
         }
 
@@ -889,7 +888,7 @@ class ShopMessagingService
     ): void {
         try {
             $readerRole = $this->readBroadcastRole($reader);
-            $pending = broadcast(new ShopConversationReadEvent(
+            app(SafeBroadcastDispatcher::class)->dispatch(new ShopConversationReadEvent(
                 $conversation,
                 (int) $reader->id,
                 $readerRole,
@@ -898,13 +897,12 @@ class ShopMessagingService
                 $readerRole === ShopConversationMessage::ROLE_CUSTOMER
                     ? 'Active now'
                     : $this->lastSeenLabel($conversation),
-            ));
-            unset($pending);
+            ), $conversation->getConnectionName());
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast shop conversation read.', [
                 'conversation_id' => $conversation->id,
                 'reader_user_id' => $reader->id,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
         }
     }

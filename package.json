@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "vite build"
+        "build": "vite build",
+        "test:realtime": "node --test tests/js/*.test.js"
     },
     "devDependencies": {
         "@tailwindcss/postcss": "^4.1.15",

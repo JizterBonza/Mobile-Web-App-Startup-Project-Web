@@ -28,8 +28,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VoucherApiController;
-use Illuminate\Broadcasting\BroadcastController;
-use Illuminate\Support\Facades\Broadcast;
+use App\Http\Controllers\BroadcastAuthorizationController;
 use Illuminate\Http\Request;
 
 /*
@@ -160,7 +159,8 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
     Route::put('farm-orders/{id}/pickup-schedule', [FarmCheckoutController::class, 'pickupSchedule'])->whereNumber('id');
 
     // Private channel auth for mobile (Sanctum Bearer token)
-    Route::post('broadcasting/auth', [BroadcastController::class, 'authenticate']);
+    Route::post('broadcasting/auth', BroadcastAuthorizationController::class)
+        ->middleware('throttle:120,1');
 
     // Session / profile
     Route::post('logout', [MobileAuthController::class, 'logout']);
@@ -253,7 +253,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
     Route::get('/notifications/user/{userId}/unread-count', [NotificationController::class, 'unreadCountByUser']);
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
-    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
+    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->whereNumber('id');
     Route::delete('/notifications/clear-read', [NotificationController::class, 'clearRead']);
 
     // Customer ↔ shop messaging
@@ -280,7 +280,6 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
     Route::post('/orders/{orderId}/payment-session', [PaymentController::class, 'getCheckoutUrlByOrderId'])->whereNumber('orderId')->middleware('throttle:20,1');
     Route::get('/payment/status/{orderId}', [PaymentController::class, 'getPaymentStatusByOrderId'])->middleware('throttle:60,1');
 });
-
 /*
 |--------------------------------------------------------------------------
 | Payout automation (API key or Sanctum)
@@ -291,5 +290,3 @@ Route::middleware('payout.automation')->group(function () {
     Route::get('payouts', [PayoutController::class, 'index']);
     Route::post('payouts/status', [PayoutController::class, 'updateStatus']);
 });
-
-Broadcast::routes(['middleware' => ['auth:sanctum']]);
