@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { Bell, ChevronDown, CreditCard, History, LogOut, Map, MapPinned, MessageSquareMore, Package, RefreshCw, Settings, Ship, SlidersHorizontal, Smartphone, Star, Ticket, Truck, Undo2, Wallet } from 'lucide-react'
 import primaryLogo from '../../../../Logo/Primary Logo.png'
+import { useNotificationUpdates } from '../../hooks/useNotificationUpdates'
 
 /**
  * Klasmeyt template: Create Klasmeyt Landing Page (Template) (Copy)/src/app/components/shared/DashboardHeader.tsx
@@ -74,6 +75,7 @@ export function DashboardHeader({
     userInitials,
 }) {
     const { url, props } = usePage()
+    useNotificationUpdates()
     const sharedNotifications = props.headerNotifications
     const hasSharedNotifications = Array.isArray(sharedNotifications?.items)
     const liveNotificationCount = hasSharedNotifications

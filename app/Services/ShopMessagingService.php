@@ -15,6 +15,7 @@ use App\Models\ShopConversationAttachment;
 use App\Models\ShopConversationMessage;
 use App\Models\ShopConversationRead;
 use App\Models\User;
+use App\Support\FuzzySearch;
 use App\Support\PublicStorage;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
@@ -413,18 +414,19 @@ class ShopMessagingService
             return [];
         }
 
-        $query = Item::query()
+        $items = Item::query()
             ->where('shop_id', $shop->id)
             ->where('item_status', 'active')
             ->whereShopAgrivetIsActive()
-            ->orderBy('item_name');
+            ->orderBy('item_name')
+            ->get();
 
         $term = trim((string) $search);
         if ($term !== '') {
-            $query->where('item_name', 'like', '%'.$term.'%');
+            $items = FuzzySearch::rank($items, $term, 'item_name');
         }
 
-        return $query->get()->map(function (Item $item) {
+        return $items->map(function (Item $item) {
             $metadata = $this->productMetadataFromItem($item);
 
             return [
@@ -449,26 +451,37 @@ class ShopMessagingService
      */
     public function listFarmListingsForPicker(Farm $farm, ?string $search = null): array
     {
-        $query = FarmGamefowlListing::query()
+        $listings = FarmGamefowlListing::query()
             ->where('farm_id', $farm->id)
             ->where('status', 'active')
             ->with(['gamefowl.bloodline'])
-            ->orderByDesc('id');
+            ->orderByDesc('id')
+            ->get();
 
         $term = trim((string) $search);
         if ($term !== '') {
-            $query->where(function ($inner) use ($term) {
-                $inner->where('bundle_name', 'like', '%'.$term.'%')
-                    ->orWhereHas('gamefowl', function ($gamefowl) use ($term) {
-                        $gamefowl->where('name', 'like', '%'.$term.'%')
-                            ->orWhereHas('bloodline', function ($bloodline) use ($term) {
-                                $bloodline->where('name', 'like', '%'.$term.'%');
-                            });
-                    });
-            });
+            $listings = FuzzySearch::rank(
+                $listings->map(function (FarmGamefowlListing $listing) {
+                    $gamefowl = $listing->gamefowl;
+                    $display = ($listing->is_bundle && filled($listing->bundle_name))
+                        ? $listing->bundle_name
+                        : ($gamefowl?->bloodline?->name ?: $gamefowl?->name ?: '');
+
+                    return [
+                        'listing' => $listing,
+                        'picker_name' => $display,
+                        'picker_bird' => $gamefowl?->name ?? '',
+                        'picker_bloodline' => $gamefowl?->bloodline?->name ?? '',
+                        'picker_bundle' => $listing->bundle_name ?? '',
+                    ];
+                }),
+                $term,
+                'picker_name',
+                ['picker_bird', 'picker_bloodline', 'picker_bundle']
+            )->map(fn (array $row) => $row['listing']);
         }
 
-        return $query->get()->map(function (FarmGamefowlListing $listing) {
+        return $listings->map(function (FarmGamefowlListing $listing) {
             $metadata = $this->listingMetadata($listing);
 
             return [
@@ -523,7 +536,7 @@ class ShopMessagingService
         $name = ($listing->is_bundle && filled($listing->bundle_name))
             ? $listing->bundle_name
             : ($gamefowl?->bloodline?->name ?: $gamefowl?->name ?: 'Gamefowl');
-        $price = round((float) $listing->price, 2);
+        $price = $listing->getCustomerUnitPrice();
 
         return [
             'listing_id' => (int) $listing->id,
@@ -723,18 +736,17 @@ class ShopMessagingService
         $recipients = $this->recipientUserIds($conversation);
 
         try {
-            $pending = broadcast(new ShopMessageSent(
+            app(SafeBroadcastDispatcher::class)->dispatch(new ShopMessageSent(
                 $conversation,
                 $message,
                 $this->formatBroadcastPayload($conversation, $message),
                 $recipients,
-            ));
-            unset($pending);
+            ), $conversation->getConnectionName());
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast shop message.', [
                 'conversation_id' => $conversation->id,
                 'message_id' => $message->id,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
         }
 
@@ -876,7 +888,7 @@ class ShopMessagingService
     ): void {
         try {
             $readerRole = $this->readBroadcastRole($reader);
-            $pending = broadcast(new ShopConversationReadEvent(
+            app(SafeBroadcastDispatcher::class)->dispatch(new ShopConversationReadEvent(
                 $conversation,
                 (int) $reader->id,
                 $readerRole,
@@ -885,13 +897,12 @@ class ShopMessagingService
                 $readerRole === ShopConversationMessage::ROLE_CUSTOMER
                     ? 'Active now'
                     : $this->lastSeenLabel($conversation),
-            ));
-            unset($pending);
+            ), $conversation->getConnectionName());
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast shop conversation read.', [
                 'conversation_id' => $conversation->id,
                 'reader_user_id' => $reader->id,
-                'error' => $e->getMessage(),
+                'exception' => $e::class,
             ]);
         }
     }

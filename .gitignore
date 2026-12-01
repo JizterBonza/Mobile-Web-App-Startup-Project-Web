@@ -35,7 +35,19 @@ database/migrations/2026_11_06_000001_seed_farm_test_orders.php
 /tests/*
 
 /docs
-/docs
 docs/mobile-farm-api.md
 /mobile_app/docs
 /docs
+
+# Track only the Reverb implementation's new tests and deployment guide.
+!/tests/Feature/
+/tests/Feature/*
+!/tests/Feature/ReverbIntegrationTest.php
+!/tests/js/
+!/docs/
+/docs/*
+!/docs/reverb-integration.md
+
+# Local verification output, never deployment assets.
+/storage/framework/reverb-build/
+/storage/framework/reverb-phpunit.log

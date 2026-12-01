@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { subscribePrivate } from '../echo'
+import { scheduleMessagingReload } from '../messaging/scheduleMessagingReload'
 import {
     appendLiveMessage,
     applyReadReceipt,
@@ -27,12 +29,12 @@ export function useShopConversationMessages(
     }, [initialLastSeen])
 
     useEffect(() => {
-        if (!window.Echo || !conversationId) return undefined
+        if (!conversationId) return undefined
 
         const channelName = `shop-conversation.${conversationId}`
-        const channel = window.Echo.private(channelName)
-
-        channel.listen('.shop.message.sent', (payload) => {
+        return subscribePrivate(channelName, {
+          '.shop.message.sent': (payload) => {
+            if (Number(payload?.conversation_id) !== Number(conversationId)) return
             setMessages((current) => appendLiveMessage(current, payload, user))
             if (payload?.last_seen) {
                 setLastSeen(payload.last_seen)
@@ -49,18 +51,15 @@ export function useShopConversationMessages(
             if (shouldMarkRead) {
                 window.axios?.post(readUrl).catch(() => {})
             }
-        })
-
-        channel.listen('.shop.conversation.read', (payload) => {
+          },
+          '.shop.conversation.read': (payload) => {
+            if (Number(payload?.conversation_id) !== Number(conversationId)) return
             setMessages((current) => applyReadReceipt(current, payload, user))
             if (payload?.reader_role === 'customer' && payload?.last_seen && isStaffUser(user)) {
                 setLastSeen(payload.last_seen)
             }
-        })
-
-        return () => {
-            window.Echo.leave(channelName)
-        }
+          },
+        }, () => scheduleMessagingReload(['messages', 'conversation', 'messaging']))
     }, [conversationId, readUrl, user?.id, user?.user_type])
 
     return { messages, lastSeen }

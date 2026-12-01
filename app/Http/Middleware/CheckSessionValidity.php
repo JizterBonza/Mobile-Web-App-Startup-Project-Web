@@ -22,14 +22,14 @@ class CheckSessionValidity
             $sessionTimeout = $request->session()->get('session_timeout');
             if ($sessionTimeout && now()->gt($sessionTimeout)) {
                 $this->clearSession($request);
-                return redirect('/login')->with('message', 'Your session has expired. Please login again.');
+                return $this->expired($request, 'Your session has expired. Please login again.');
             }
 
             // Check if last activity was more than 2 hours ago
             $lastActivity = $request->session()->get('last_activity');
-            if ($lastActivity && now()->diffInHours($lastActivity) > 2) {
+            if ($lastActivity && \Illuminate\Support\Carbon::parse($lastActivity)->lt(now()->subHours(2))) {
                 $this->clearSession($request);
-                return redirect('/login')->with('message', 'Your session has expired due to inactivity. Please login again.');
+                return $this->expired($request, 'Your session has expired due to inactivity. Please login again.');
             }
 
             // Update last activity timestamp
@@ -48,5 +48,12 @@ class CheckSessionValidity
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+    }
+
+    private function expired(Request $request, string $message): Response
+    {
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 401)
+            : redirect('/login')->with('message', $message);
     }
 }
