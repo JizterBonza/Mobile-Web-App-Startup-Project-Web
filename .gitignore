@@ -51,3 +51,4 @@ docs/mobile-farm-api.md
 # Local verification output, never deployment assets.
 /storage/framework/reverb-build/
 /storage/framework/reverb-phpunit.log
+.env.hosted
