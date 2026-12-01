@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\NotificationsChanged;
+use App\Events\RiderOrdersChanged;
 use App\Events\ShopConversationRead;
 use App\Events\ShopMessageSent;
 use App\Models\Notification;
@@ -188,6 +189,30 @@ class ReverbIntegrationTest extends TestCase
         auth()->forgetGuards();
         $token = $user->createToken('reverb-test', ['*'], now()->addHour())->plainTextToken;
         $this->withToken($token)->postJson('/api/broadcasting/auth', $this->authBody($user))->assertOk()->assertJsonStructure(['auth']);
+    }
+
+    public function test_rider_orders_channel_requires_an_active_rider(): void
+    {
+        $this->enableAuthorization();
+        $body = ['socket_id' => '123.456', 'channel_name' => 'private-rider-orders'];
+        $this->postJson('/api/broadcasting/auth', $body)->assertUnauthorized();
+
+        foreach ([$this->user(), $this->user(User::TYPE_ADMIN), $this->user(User::TYPE_RIDER, ['status' => 'inactive'])] as $user) {
+            auth()->forgetGuards();
+            $token = $user->createToken('rider-channel-test')->plainTextToken;
+            $this->withToken($token)->postJson('/api/broadcasting/auth', $body)->assertForbidden();
+        }
+
+        auth()->forgetGuards();
+        $rider = $this->user(User::TYPE_RIDER);
+        $token = $rider->createToken('rider-channel-test')->plainTextToken;
+        $this->withToken($token)->postJson('/api/broadcasting/auth', $body)->assertOk()->assertJsonStructure(['auth']);
+        $this->postJson('/api/broadcasting/auth', [...$body, 'channel_name' => 'private-rider-orders.1'])->assertUnprocessable();
+
+        $event = new RiderOrdersChanged;
+        $this->assertSame('rider.orders.changed', $event->broadcastAs());
+        $this->assertSame('private-rider-orders', $event->broadcastOn()[0]->name);
+        $this->assertSame([], $event->broadcastWith());
     }
 
     public function test_web_auth_enforces_custom_expiry_and_inactivity(): void
