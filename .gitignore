@@ -6,6 +6,7 @@
 /storage/*.key
 /vendor
 .env
+.env.hosted
 .env.backup
 .env.production
 .phpunit.result.cache
@@ -51,3 +52,4 @@ docs/mobile-farm-api.md
 # Local verification output, never deployment assets.
 /storage/framework/reverb-build/
 /storage/framework/reverb-phpunit.log
+.env.hosted

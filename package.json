@@ -4,6 +4,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
+        "build:hosted": "vite build --mode hosted",
         "test:realtime": "node --test tests/js/*.test.js"
     },
     "devDependencies": {
