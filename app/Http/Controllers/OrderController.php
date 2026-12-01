@@ -222,7 +222,7 @@ class OrderController extends Controller
         }
 
         $readyStatusId = OrderStatus::query()
-            ->where('stat_description', 'Ready for Delivery')
+            ->where('stat_description', OrderStatus::READY_FOR_DELIVERY)
             ->where('is_active', true)
             ->value('id');
 
@@ -1709,7 +1709,10 @@ class OrderController extends Controller
         // Update rider_id on all order_shops for this order.
         $order->load('orderShops');
         if ($request->has('rider_id')) {
-            OrderShop::where('order_id', $order->id)->update(['rider_id' => $request->rider_id]);
+            $this->statusTransitions->assignRiderToOrder(
+                (int) $order->id,
+                $request->rider_id === null ? null : (int) $request->rider_id,
+            );
         }
 
         // Load relationships
