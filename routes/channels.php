@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\RiderOrdersChanged;
 use App\Models\User;
 use App\Support\BroadcastChannelAccess;
 use Illuminate\Support\Facades\Broadcast;
@@ -12,3 +13,5 @@ Broadcast::channel('shop-conversation.{id}', fn (User $user, $id) => app(Broadca
 Broadcast::channel('farm.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->farm($user, $id));
 
 Broadcast::channel('shop.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->shop($user, $id));
+
+Broadcast::channel(RiderOrdersChanged::CHANNEL, fn (User $user) => $user->user_type === User::TYPE_RIDER && $user->isActive());
