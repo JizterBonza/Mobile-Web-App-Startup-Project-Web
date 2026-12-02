@@ -156,6 +156,7 @@ class LogisticsCoordinationController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $preparingItemStatusId, 'updated_at' => now()]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return $this->redirectToOrders()->with('success', 'Order accepted successfully.');
@@ -207,6 +208,7 @@ class LogisticsCoordinationController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $cancelledItemStatusId, 'updated_at' => now()]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return $this->redirectToOrders()->with('success', 'Order declined successfully.');
@@ -297,6 +299,7 @@ class LogisticsCoordinationController extends Controller
                 'item_status' => $readyStatus['order_item_status_id'],
                 'updated_at' => now(),
             ]);
+        app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
 
         return $this->redirectToOrders()->with('success', 'Item marked as done preparing.');
     }

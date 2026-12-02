@@ -1,8 +1,10 @@
+import { useOrderUpdates } from '../../../hooks/useOrderUpdates'
 import { useState, useEffect } from 'react'
 import { useForm, Link, router } from '@inertiajs/react'
 import VendorKlasmeytLayout from '../../../Layouts/VendorKlasmeytLayout'
 
-export default function OrderItems({ auth, order, orderItems = [], orderItemStatuses = [], flash }) {
+export default function OrderItems({ auth, shopId, order, orderItems = [], orderItemStatuses = [], flash }) {
+  useOrderUpdates([shopId && 'shop.' + shopId], ['order', 'orderItems'])
   const [showStatusModal, setShowStatusModal] = useState(false)
   const [showStatusModalAnimation, setShowStatusModalAnimation] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)

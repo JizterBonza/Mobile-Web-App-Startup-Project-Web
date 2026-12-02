@@ -1371,6 +1371,7 @@ class OrderController extends Controller
                 }, $uniqueShopIds);
                 if (! empty($orderShopRows)) {
                     DB::table('order_shops')->insert($orderShopRows);
+                    app(\App\Services\OrderRealtimeService::class)->shopOrder((int) $order->id);
 
                     OrderShop::query()
                         ->where('order_id', $order->id)

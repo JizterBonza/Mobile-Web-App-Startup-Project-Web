@@ -376,7 +376,10 @@ class OrderStatusTransitionService
             $availabilityChanged = $legs->contains(fn (OrderShop $leg) => $leg->status?->isReadyForDelivery()
                 && ($leg->rider_id === null) !== ($riderId === null));
 
-            $query->update(['rider_id' => $riderId]);
+            if ($legs->contains(fn (OrderShop $leg) => (int) $leg->rider_id !== (int) $riderId)) {
+                $query->update(['rider_id' => $riderId]);
+                app(OrderRealtimeService::class)->shopOrder($orderId, $legs->pluck('rider_id')->all());
+            }
 
             if ($availabilityChanged) {
                 $this->broadcasts->dispatch(new RiderOrdersChanged);

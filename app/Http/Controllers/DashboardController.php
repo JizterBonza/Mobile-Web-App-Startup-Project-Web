@@ -1066,6 +1066,10 @@ class DashboardController extends Controller
         }
 
         return Inertia::render('Dashboard/OwnerManagerOrders', [
+            'orderChannels' => array_values(array_filter([
+                $agrivet ? 'agrivet-orders.'.$agrivet->id : null,
+                $farm ? 'farm.'.$farm->id : null,
+            ])),
             'agrivet' => $agrivet,
             'orders' => $orders,
             'deliveryMethods' => $deliveryMethods,
@@ -1216,6 +1220,7 @@ class DashboardController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $preparingItemStatusId, 'updated_at' => $now]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return redirect()->route('dashboard.owner-manager.orders')
@@ -1272,6 +1277,7 @@ class DashboardController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $cancelledItemStatusId, 'updated_at' => $now]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return redirect()->route('dashboard.owner-manager.orders')
@@ -1365,6 +1371,7 @@ class DashboardController extends Controller
                 'item_status' => $readyStatus['order_item_status_id'],
                 'updated_at' => now(),
             ]);
+        app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
 
         return redirect()->route('dashboard.owner-manager.orders')
             ->with('success', 'Item marked as done preparing.');
