@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Events\NotificationsChanged;
+use App\Events\OrdersChanged;
 use App\Events\RiderOrdersChanged;
 use App\Events\ShopConversationRead;
 use App\Events\ShopMessageSent;
+use App\Models\FarmOrder;
 use App\Models\Notification;
 use App\Models\ShopConversation;
 use App\Models\ShopConversationMessage;
 use App\Models\User;
+use App\Services\OrderRealtimeService;
 use App\Services\ShopMessagingService;
 use App\Support\BroadcastChannelAccess;
 use Illuminate\Database\Schema\Blueprint;
@@ -191,6 +194,28 @@ class ReverbIntegrationTest extends TestCase
         $this->withToken($token)->postJson('/api/broadcasting/auth', $this->authBody($user))->assertOk()->assertJsonStructure(['auth']);
     }
 
+    public function test_dashboard_order_channels_require_the_correct_role_and_agrivet(): void
+    {
+        $this->enableAuthorization();
+        $owner = $this->user(User::TYPE_OWNER_MANAGER, ['agrivet_id' => 1]);
+        $admin = $this->user(User::TYPE_ADMIN);
+        $partner = $this->user(User::TYPE_SHIPPING_PARTNER);
+        $body = ['socket_id' => '123.456'];
+
+        foreach ([
+            [$owner, 'agrivet-orders.1', 200],
+            [$owner, 'agrivet-orders.2', 403],
+            [$admin, 'logistics-orders', 200],
+            [$partner, 'shipping-orders', 200],
+            [$partner, 'logistics-orders', 403],
+            [$admin, 'shipping-orders', 403],
+        ] as [$user, $channel, $status]) {
+            $this->actingAs($user)->postJson('/broadcasting/auth', [
+                ...$body, 'channel_name' => 'private-'.$channel,
+            ])->assertStatus($status);
+        }
+    }
+
     public function test_rider_orders_channel_requires_an_active_rider(): void
     {
         $this->enableAuthorization();
@@ -250,6 +275,33 @@ class ReverbIntegrationTest extends TestCase
         $token = $user->createToken('inactive')->plainTextToken;
         DB::table('users')->where('id', $user->id)->update(['status' => 'inactive']);
         $this->withToken($token)->postJson('/api/broadcasting/auth', $this->authBody($user))->assertForbidden()->assertJsonPath('code', 'account_inactive');
+    }
+
+    public function test_farm_order_claim_refreshes_the_customer_farm_and_shipping_queues_after_commit(): void
+    {
+        Event::fake([OrdersChanged::class]);
+
+        $order = new FarmOrder([
+            'farm_id' => 1,
+            'customer_id' => 2,
+            'status' => 'prepared',
+            'fulfillment_method' => 'delivery',
+            'deposit_paid_at' => now(),
+        ]);
+        $order->syncOriginal();
+        $order->fill(['shipping_partner_id' => 3, 'status' => 'for_pickup']);
+
+        DB::beginTransaction();
+        app(OrderRealtimeService::class)->farmOrder($order);
+        Event::assertNotDispatched(OrdersChanged::class);
+        DB::commit();
+
+        Event::assertDispatched(OrdersChanged::class, fn (OrdersChanged $event) =>
+            $event->broadcastWith() === [] && array_map(
+                fn ($channel) => $channel->name,
+                $event->broadcastOn(),
+            ) === ['private-farm.1', 'private-App.Models.User.2', 'private-App.Models.User.3', 'private-shipping-orders']
+        );
     }
 
     public function test_notification_observer_waits_for_outer_commit_and_suppresses_rollback(): void

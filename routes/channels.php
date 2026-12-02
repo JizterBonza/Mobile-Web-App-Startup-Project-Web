@@ -14,4 +14,12 @@ Broadcast::channel('farm.{id}', fn (User $user, $id) => app(BroadcastChannelAcce
 
 Broadcast::channel('shop.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->shop($user, $id));
 
+Broadcast::channel('agrivet-orders.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->validId($id)
+    && $user->isActive() && $user->user_type === User::TYPE_OWNER_MANAGER && (int) $user->agrivet_id === (int) $id);
+
+Broadcast::channel('logistics-orders', fn (User $user) => $user->isActive()
+    && in_array($user->user_type, [User::TYPE_SUPER_ADMIN, User::TYPE_ADMIN], true));
+
+Broadcast::channel('shipping-orders', fn (User $user) => $user->isActive() && $user->user_type === User::TYPE_SHIPPING_PARTNER);
+
 Broadcast::channel(RiderOrdersChanged::CHANNEL, fn (User $user) => $user->user_type === User::TYPE_RIDER && $user->isActive());

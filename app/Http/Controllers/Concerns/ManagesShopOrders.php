@@ -496,6 +496,7 @@ trait ManagesShopOrders
                     'item_status' => $deliveredItemStatusId,
                     'updated_at'  => now(),
                 ]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return null;

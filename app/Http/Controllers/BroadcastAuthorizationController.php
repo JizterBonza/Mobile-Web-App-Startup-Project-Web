@@ -11,7 +11,7 @@ class BroadcastAuthorizationController extends Controller
     {
         $request->validate([
             'socket_id' => ['required', 'string', 'max:100', 'regex:/\A[0-9]+\.[0-9]+\z/'],
-            'channel_name' => ['required', 'string', 'max:200', 'regex:/\Aprivate-(?:rider-orders|(?:App\.Models\.User|shop-conversation|shop|farm)\.[1-9][0-9]*)\z/'],
+            'channel_name' => ['required', 'string', 'max:200', 'regex:/\Aprivate-(?:(?:rider|logistics|shipping)-orders|(?:App\.Models\.User|shop-conversation|shop|farm|agrivet-orders)\.[1-9][0-9]*)\z/'],
         ]);
 
         return Broadcast::auth($request);

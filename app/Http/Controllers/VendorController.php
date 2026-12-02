@@ -903,6 +903,7 @@ class VendorController extends Controller
             ->all();
 
         return Inertia::render('Dashboard/Vendor/OrderItems', [
+            'shopId' => (int) $shop->id,
             'order' => [
                 'id' => $order->id,
                 'order_status' => $order->order_status,
@@ -962,6 +963,7 @@ class VendorController extends Controller
                 'item_status' => $newItemStatus,
                 'updated_at' => now(),
             ]);
+        app(\App\Services\OrderRealtimeService::class)->shopOrder((int) $orderItem->order_id);
 
         $creditedItem = \App\Models\OrderItem::find($id);
         if ($creditedItem) {
@@ -1448,6 +1450,7 @@ class VendorController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $preparingItemStatusId, 'updated_at' => $now]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return $this->redirectToVendorStoreOrdersTab()
@@ -1504,6 +1507,7 @@ class VendorController extends Controller
                 ->where('order_id', $orderId)
                 ->whereIn('shop_id', $shopIds)
                 ->update(['item_status' => (int) $cancelledItemStatusId, 'updated_at' => $now]);
+            app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
         }
 
         return $this->redirectToVendorStoreOrdersTab()
@@ -1597,6 +1601,7 @@ class VendorController extends Controller
                 'item_status' => $readyStatus['order_item_status_id'],
                 'updated_at'  => now(),
             ]);
+        app(\App\Services\OrderRealtimeService::class)->shopOrder($orderId);
 
         return $this->redirectToVendorStoreOrdersTab()
             ->with('success', 'Item marked as done preparing.');

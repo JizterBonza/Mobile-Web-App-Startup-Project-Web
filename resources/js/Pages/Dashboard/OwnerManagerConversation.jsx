@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import {
     Camera,
@@ -213,10 +213,12 @@ export default function OwnerManagerConversation({
         pendingAttachmentsRef.current = pendingAttachments
     }, [pendingAttachments])
 
-    useEffect(() => {
-        if (!threadRef.current) return
-        threadRef.current.scrollTop = threadRef.current.scrollHeight
-    }, [liveMessages])
+    const latestMessageId = liveMessages.at(-1)?.id
+
+    useLayoutEffect(() => {
+        const thread = threadRef.current
+        thread.scrollTop = thread.scrollHeight
+    }, [conversation?.id, latestMessageId])
 
     useEffect(() => {
         return () => {
@@ -353,8 +355,8 @@ export default function OwnerManagerConversation({
             mainClassName="flex w-full flex-col px-0 py-0"
             showContactSupport={false}
         >
-            <div className="flex min-h-[calc(100vh-5.5rem)] w-full flex-col bg-[#F3F4F6]">
-                <div className="sticky top-[4.5rem] z-20 flex items-center gap-3 border-b border-[#E5E7EB] bg-[#F8F9FB] px-4 py-3 sm:px-6">
+            <div className="flex h-[calc(100dvh-5.5rem)] w-full flex-col bg-[#F3F4F6]">
+                <div className="z-20 flex shrink-0 items-center gap-3 border-b border-[#E5E7EB] bg-[#F8F9FB] px-4 py-3 sm:px-6">
                     <button
                         type="button"
                         onClick={() =>
@@ -393,7 +395,7 @@ export default function OwnerManagerConversation({
 
                 <div
                     ref={threadRef}
-                    className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6"
+                    className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6"
                 >
                     {liveMessages.length === 0 ? (
                         <div className="py-12 text-center text-sm text-[#6B7280]">
@@ -415,7 +417,7 @@ export default function OwnerManagerConversation({
                     )}
                 </div>
 
-                <div className="sticky bottom-0 border-t border-[#E5E7EB] bg-white px-4 py-3 sm:px-6">
+                <div className="shrink-0 border-t border-[#E5E7EB] bg-white px-4 py-3 sm:px-6">
                     <input
                         ref={fileInputRef}
                         type="file"
