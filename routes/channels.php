@@ -1,69 +1,25 @@
 <?php
 
-use App\Models\Shop;
-use App\Models\ShopConversation;
+use App\Events\RiderOrdersChanged;
 use App\Models\User;
+use App\Support\BroadcastChannelAccess;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return $user instanceof User
-        && $user->isActive()
-        && (int) $user->id === (int) $id;
-});
+// Loaded by AppServiceProvider, including when HTTP routes are cached.
+Broadcast::channel('App.Models.User.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->user($user, $id));
 
-Broadcast::channel('shop-conversation.{conversationId}', function (User $user, int $conversationId) {
-    $conversation = ShopConversation::query()
-        ->with('shop:id,agrivet_id')
-        ->find($conversationId);
+Broadcast::channel('shop-conversation.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->conversation($user, $id));
 
-    if (! $user->isActive() || ! $conversation) {
-        return false;
-    }
+Broadcast::channel('farm.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->farm($user, $id));
 
-    if ((int) $user->id === (int) $conversation->customer_user_id) {
-        return true;
-    }
+Broadcast::channel('shop.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->shop($user, $id));
 
-    if ($conversation->farm_id && ! $conversation->shop_id) {
-        return $user->user_type === User::TYPE_OWNER_MANAGER
-            && (int) $user->farm_id === (int) $conversation->farm_id;
-    }
+Broadcast::channel('agrivet-orders.{id}', fn (User $user, $id) => app(BroadcastChannelAccess::class)->validId($id)
+    && $user->isActive() && $user->user_type === User::TYPE_OWNER_MANAGER && (int) $user->agrivet_id === (int) $id);
 
-    if (! $conversation->shop) {
-        return false;
-    }
+Broadcast::channel('logistics-orders', fn (User $user) => $user->isActive()
+    && in_array($user->user_type, [User::TYPE_SUPER_ADMIN, User::TYPE_ADMIN], true));
 
-    if ($user->user_type === User::TYPE_OWNER_MANAGER) {
-        return (int) $user->agrivet_id === (int) $conversation->shop->agrivet_id;
-    }
+Broadcast::channel('shipping-orders', fn (User $user) => $user->isActive() && $user->user_type === User::TYPE_SHIPPING_PARTNER);
 
-    if ($user->user_type === User::TYPE_VENDOR) {
-        return $user->shops()->where('shops.id', $conversation->shop_id)->exists();
-    }
-
-    return false;
-});
-
-Broadcast::channel('farm.{farmId}', function (User $user, int $farmId) {
-    return $user->isActive()
-        && $user->user_type === User::TYPE_OWNER_MANAGER
-        && (int) $user->farm_id === (int) $farmId;
-});
-
-Broadcast::channel('shop.{shopId}', function (User $user, int $shopId) {
-    $shop = Shop::query()->find($shopId, ['id', 'agrivet_id']);
-
-    if (! $user->isActive() || ! $shop) {
-        return false;
-    }
-
-    if ($user->user_type === User::TYPE_OWNER_MANAGER) {
-        return (int) $user->agrivet_id === (int) $shop->agrivet_id;
-    }
-
-    if ($user->user_type === User::TYPE_VENDOR) {
-        return $user->shops()->where('shops.id', $shop->id)->exists();
-    }
-
-    return false;
-});
+Broadcast::channel(RiderOrdersChanged::CHANNEL, fn (User $user) => $user->user_type === User::TYPE_RIDER && $user->isActive());

@@ -7,6 +7,7 @@ use App\Models\RatingReview;
 use App\Models\Shop;
 use App\Models\Zone;
 use App\Services\ShopZoneCoverageService;
+use App\Support\FuzzySearch;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -486,7 +487,7 @@ class ShopController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function nearby(Request $request)
+    public function nearby(Request $request, ShopZoneCoverageService $coverage)
     {
         $validator = Validator::make($request->all(), [
             'lat' => 'required|numeric|between:-90,90',
@@ -507,8 +508,9 @@ class ShopController extends Controller
         $userLong = (float) $request->long;
         $limit = (int) $request->input('limit', 20);
         $radiusKm = $request->filled('radius_km') ? (float) $request->radius_km : null;
+        $zoneIds = $coverage->zoneIdsContainingPoint($userLat, $userLong);
 
-        $shops = Shop::query()
+        $shops = $zoneIds === [] ? collect() : Shop::query()
             ->with(['agrivet' => function ($query) {
                 $query->select('id', 'logo_url', 'status');
             }])
@@ -516,6 +518,7 @@ class ShopController extends Controller
             ->whereAgrivetIsActive()
             ->whereNotNull('shop_lat')
             ->whereNotNull('shop_long')
+            ->whereIn('zone_id', $zoneIds)
             ->get()
             ->map(function (Shop $shop) use ($userLat, $userLong) {
                 $distanceKm = GeoDistance::kmBetween(
@@ -562,11 +565,13 @@ class ShopController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function search(Request $request)
+    public function search(Request $request, ShopZoneCoverageService $coverage)
     {
         $validator = Validator::make($request->all(), [
             'q' => 'required|string|min:2|max:100',
             'limit' => 'nullable|integer|min:1|max:50',
+            'lat' => 'nullable|numeric|between:-90,90',
+            'long' => 'nullable|numeric|between:-180,180',
         ]);
 
         if ($validator->fails()) {
@@ -577,33 +582,41 @@ class ShopController extends Controller
             ], 422);
         }
 
+        $zoneIds = $request->filled('lat') && $request->filled('long')
+            ? $coverage->zoneIdsContainingPoint((float) $request->input('lat'), (float) $request->input('long'))
+            : [];
+        $searchTerm = $request->input('q');
+
+        if ($zoneIds === []) {
+            return response()->json([
+                'success' => true,
+                'data' => [],
+                'count' => 0,
+                'query' => $searchTerm,
+            ]);
+        }
+
         $query = Shop::query()->with(['agrivet' => function ($query) {
             $query->select('id', 'logo_url', 'status');
         }]);
 
-        // Only search active shops of an active Agrivet
-        $query->where('shop_status', 'active')->whereAgrivetIsActive();
+        // Only search active shops of an active Agrivet inside a matching zone.
+        $query->where('shop_status', 'active')
+            ->whereAgrivetIsActive()
+            ->whereIn('zone_id', $zoneIds);
+        FuzzySearch::constrain($query, $searchTerm, ['shop_name', 'shop_description', 'shop_address']);
 
-        // Search by shop name and description
-        $searchTerm = $request->input('q');
-        $query->where(function($q) use ($searchTerm) {
-            $q->where('shop_name', 'like', '%' . $searchTerm . '%')
-              ->orWhere('shop_description', 'like', '%' . $searchTerm . '%')
-              ->orWhere('shop_address', 'like', '%' . $searchTerm . '%');
-        });
+        FuzzySearch::orderByNameRelevance($query, $searchTerm, 'shop_name');
+        $query->orderBy('average_rating', 'desc')
+            ->orderBy('total_reviews', 'desc');
 
-        // Order by relevance (exact match first, then by rating)
-        $query->orderByRaw("CASE 
-            WHEN shop_name LIKE ? THEN 1 
-            WHEN shop_name LIKE ? THEN 2 
-            ELSE 3 
-        END", [$searchTerm, $searchTerm . '%'])
-        ->orderBy('average_rating', 'desc')
-        ->orderBy('total_reviews', 'desc');
-
-        // Limit results (default 20, max 50)
-        $limit = $request->input('limit', 20);
-        $shops = $query->limit($limit)->get();
+        $limit = (int) ($request->input('limit') ?? 20);
+        $shops = FuzzySearch::rank(
+            $query->limit(FuzzySearch::CANDIDATE_LIMIT)->get(),
+            $searchTerm,
+            'shop_name',
+            ['shop_description', 'shop_address']
+        )->take($limit)->values();
         $shops->each->includeAgrivetBanner();
 
         return response()->json([

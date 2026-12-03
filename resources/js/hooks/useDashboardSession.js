@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
+import { stopRealtime } from '../echo'
 
 function redirectToLoginForExpiredSession() {
     if (typeof window === 'undefined') {
@@ -54,11 +55,13 @@ export function useDashboardSession() {
                 const lostSession =
                     response.status === 401 ||
                     response.status === 419 ||
+                    (response.status === 403 && data?.code === 'account_inactive') ||
                     (response.ok && !isJson) ||
                     (response.ok && data?.valid === false)
 
                 if (lostSession) {
                     redirectingRef.current = true
+                    stopRealtime()
                     setSessionValid(false)
                     redirectToLoginForExpiredSession()
                     return

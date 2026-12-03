@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\RiderOrdersChanged;
 use App\Models\OrderLog;
 use App\Models\OrderShop;
 use App\Models\OrderStatus;
@@ -18,6 +19,7 @@ class OrderStatusTransitionService
         private readonly OrderStatusCustomerMessageService $customerMessages,
         private readonly ShopWalletService $shopWallets,
         private readonly OrderLifecycleNotificationService $lifecycleNotifications,
+        private readonly SafeBroadcastDispatcher $broadcasts,
     ) {}
 
     /**
@@ -112,6 +114,11 @@ class OrderStatusTransitionService
             $leg->forceFill([
                 'order_status' => $toStatus->id,
             ])->save();
+
+            $wasReadyForDelivery = $fromStatus?->isReadyForDelivery() ?? false;
+            if ($leg->rider_id === null && $wasReadyForDelivery !== $toStatus->isReadyForDelivery()) {
+                $this->broadcasts->dispatch(new RiderOrdersChanged, $leg->getConnectionName());
+            }
 
             $log = $this->createLog(
                 $leg,
@@ -267,7 +274,7 @@ class OrderStatusTransitionService
             ->all();
 
         $readyStatus = OrderStatus::query()
-            ->where('stat_description', 'Ready for Delivery')
+            ->where('stat_description', OrderStatus::READY_FOR_DELIVERY)
             ->where('is_active', true)
             ->first();
 
@@ -332,6 +339,7 @@ class OrderStatusTransitionService
             }
 
             if ($newlyAssigned !== []) {
+                $this->broadcasts->dispatch(new RiderOrdersChanged);
                 DB::afterCommit(function () use ($actor, $newlyAssigned, $orderId) {
                     try {
                         $this->lifecycleNotifications->notifyOrderAccepted(
@@ -357,6 +365,25 @@ class OrderStatusTransitionService
                 'newly_assigned_order_shop_ids' => $newlyAssigned,
                 'already_assigned_order_shop_ids' => $alreadyAssigned,
             ];
+        });
+    }
+
+    public function assignRiderToOrder(int $orderId, ?int $riderId): void
+    {
+        DB::transaction(function () use ($orderId, $riderId) {
+            $query = OrderShop::query()->where('order_id', $orderId);
+            $legs = (clone $query)->with('status')->orderBy('id')->lockForUpdate()->get();
+            $availabilityChanged = $legs->contains(fn (OrderShop $leg) => $leg->status?->isReadyForDelivery()
+                && ($leg->rider_id === null) !== ($riderId === null));
+
+            if ($legs->contains(fn (OrderShop $leg) => (int) $leg->rider_id !== (int) $riderId)) {
+                $query->update(['rider_id' => $riderId]);
+                app(OrderRealtimeService::class)->shopOrder($orderId, $legs->pluck('rider_id')->all());
+            }
+
+            if ($availabilityChanged) {
+                $this->broadcasts->dispatch(new RiderOrdersChanged);
+            }
         });
     }
 

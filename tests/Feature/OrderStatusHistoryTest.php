@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\RiderOrdersChanged;
 use App\Events\ShopMessageSent;
 use App\Models\Notification;
 use App\Models\OrderLog;
@@ -249,6 +250,37 @@ class OrderStatusHistoryTest extends TestCase
         $this->putJson("/api/orders/{$orderId}", ['order_status' => 2])
             ->assertStatus(422)
             ->assertJsonValidationErrors('order_status');
+    }
+
+    public function test_rider_availability_broadcasts_only_after_commit_when_a_leg_enters_or_leaves_the_list(): void
+    {
+        Event::fake([RiderOrdersChanged::class]);
+        [, , , $leg] = $this->makeOrder(2);
+        $leg->update(['rider_id' => null]);
+        $admin = $this->makeUser(User::TYPE_ADMIN);
+        $service = app(OrderStatusTransitionService::class);
+
+        DB::beginTransaction();
+        $service->transition($leg, 4, $admin);
+        Event::assertNotDispatched(RiderOrdersChanged::class);
+        DB::rollBack();
+        $this->assertSame(2, $leg->fresh()->order_status);
+        Event::assertNotDispatched(RiderOrdersChanged::class);
+
+        DB::beginTransaction();
+        $service->transition($leg, 4, $admin);
+        Event::assertNotDispatched(RiderOrdersChanged::class);
+        DB::commit();
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 1);
+
+        $service->transition($leg, 4, $admin);
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 1);
+        $service->transition($leg, 2, $admin, ['force' => true, 'reason' => 'Order needs further preparation.']);
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 2);
+
+        [, , , $assignedLeg] = $this->makeOrder(2);
+        $service->transition($assignedLeg, 4, $admin);
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 2);
     }
 
     public function test_ready_for_delivery_endpoint_groups_only_unassigned_ready_legs_by_order(): void
@@ -1114,6 +1146,7 @@ class OrderStatusHistoryTest extends TestCase
 
     public function test_rider_accepts_all_selected_ready_legs_atomically_and_idempotently(): void
     {
+        Event::fake([RiderOrdersChanged::class]);
         [$customer, $rider, $orderId, $firstReadyLeg] = $this->makeOrder(4);
         $firstReadyLeg->update(['rider_id' => null]);
         $secondReadyLegId = DB::table('order_shops')->insertGetId([
@@ -1197,6 +1230,7 @@ class OrderStatusHistoryTest extends TestCase
             ->assertJsonPath('data.already_assigned_order_shop_ids', $sortedIds);
         $this->assertDatabaseCount('order_logs', 2);
         $this->assertDatabaseCount('notifications', 2);
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 1);
     }
 
     public function test_acceptance_succeeds_and_is_committed_when_notification_creation_fails(): void
@@ -1316,6 +1350,7 @@ class OrderStatusHistoryTest extends TestCase
 
     public function test_non_staff_cannot_assign_a_rider_through_the_broad_order_update(): void
     {
+        Event::fake([RiderOrdersChanged::class]);
         [$customer, $rider, $orderId, $orderShop] = $this->makeOrder(4);
         $otherRider = $this->makeUser(User::TYPE_RIDER);
 
@@ -1333,6 +1368,14 @@ class OrderStatusHistoryTest extends TestCase
             'rider_id' => $otherRider->id,
         ])->assertOk();
         $this->assertSame($otherRider->id, (int) $orderShop->fresh()->rider_id);
+        Event::assertNotDispatched(RiderOrdersChanged::class);
+
+        $this->putJson("/api/orders/{$orderId}", ['rider_id' => null])->assertOk();
+        $this->assertNull($orderShop->fresh()->rider_id);
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 1);
+
+        $this->putJson("/api/orders/{$orderId}", ['rider_id' => $rider->id])->assertOk();
+        Event::assertDispatchedTimes(RiderOrdersChanged::class, 2);
     }
 
     public function test_unrelated_user_cannot_use_an_idempotent_status_request_to_read_an_order(): void
@@ -1562,10 +1605,12 @@ class OrderStatusHistoryTest extends TestCase
 
     public function test_no_contact_and_store_pickup_use_their_expected_flows(): void
     {
+        Event::fake([RiderOrdersChanged::class]);
         $vendor = $this->makeUser(User::TYPE_VENDOR);
         $service = app(OrderStatusTransitionService::class);
 
         [, , $noContactOrderId, $noContactLeg] = $this->makeOrder(2);
+        $noContactLeg->update(['rider_id' => null]);
         DB::table('order_details')
             ->where('id', DB::table('orders')->where('id', $noContactOrderId)->value('order_detail_id'))
             ->update(['delivery_method_id' => 2]);
@@ -1580,6 +1625,7 @@ class OrderStatusHistoryTest extends TestCase
         $this->assertSame(8, (int) $noContactLeg->fresh()->order_status);
 
         [, , $pickupOrderId, $pickupLeg] = $this->makeOrder(2);
+        $pickupLeg->update(['rider_id' => null]);
         DB::table('order_details')
             ->where('id', DB::table('orders')->where('id', $pickupOrderId)->value('order_detail_id'))
             ->update(['delivery_method_id' => 3]);
@@ -1593,6 +1639,7 @@ class OrderStatusHistoryTest extends TestCase
         $service->transition($pickupLeg, 3, $vendor);
         $service->transition($pickupLeg, 6, $vendor);
         $this->assertSame(6, (int) $pickupLeg->fresh()->order_status);
+        Event::assertNotDispatched(RiderOrdersChanged::class);
     }
 
     public function test_history_migration_links_unambiguous_legacy_rows_and_adds_baseline(): void

@@ -7,6 +7,7 @@ use App\Jobs\SendPendingPaymentReminder;
 use App\Models\Address;
 use App\Models\Cart;
 use App\Models\Item;
+use App\Models\MobileCheckoutSetting;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -222,7 +223,7 @@ class OrderController extends Controller
         }
 
         $readyStatusId = OrderStatus::query()
-            ->where('stat_description', 'Ready for Delivery')
+            ->where('stat_description', OrderStatus::READY_FOR_DELIVERY)
             ->where('is_active', true)
             ->value('id');
 
@@ -1114,6 +1115,8 @@ class OrderController extends Controller
 
         // Use database transaction to ensure atomicity and prevent race conditions
         $response = DB::transaction(function () use ($data, $paymentMethod, $isCod, $user, $address) {
+            MobileCheckoutSetting::ensureOrderingIsOpen();
+
             $cartIds = array_column($data['items'], 'cart_id');
             $ownedCartCount = Cart::where('user_id', $user->id)
                 ->whereIn('id', $cartIds)
@@ -1371,6 +1374,7 @@ class OrderController extends Controller
                 }, $uniqueShopIds);
                 if (! empty($orderShopRows)) {
                     DB::table('order_shops')->insert($orderShopRows);
+                    app(\App\Services\OrderRealtimeService::class)->shopOrder((int) $order->id);
 
                     OrderShop::query()
                         ->where('order_id', $order->id)
@@ -1709,7 +1713,10 @@ class OrderController extends Controller
         // Update rider_id on all order_shops for this order.
         $order->load('orderShops');
         if ($request->has('rider_id')) {
-            OrderShop::where('order_id', $order->id)->update(['rider_id' => $request->rider_id]);
+            $this->statusTransitions->assignRiderToOrder(
+                (int) $order->id,
+                $request->rider_id === null ? null : (int) $request->rider_id,
+            );
         }
 
         // Load relationships

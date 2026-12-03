@@ -121,6 +121,16 @@ class SettingsLastLoginTest extends TestCase
 
     private function createSchema(): void
     {
+        Schema::create('notifications', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->boolean('read')->default(false);
+            $table->string('title');
+            $table->text('message');
+            $table->string('action_url')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('user_details', function (Blueprint $table) {
             $table->id();
             $table->string('first_name');

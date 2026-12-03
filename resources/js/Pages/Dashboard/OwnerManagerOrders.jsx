@@ -1,3 +1,4 @@
+import { useOrderUpdates } from '../../hooks/useOrderUpdates'
 import OwnerManagerOrdersPanel from '../../Components/Dashboard/OwnerManagerOrdersPanel'
 import OwnerManagerKlasmeytLayout, {
     OwnerManagerNoAgrivetAlert,
@@ -6,11 +7,13 @@ import OwnerManagerKlasmeytLayout, {
 export default function OwnerManagerOrders({
     auth,
     agrivet,
+    orderChannels = [],
     orders = [],
     deliveryMethods = [],
     preparingItemStatusId = null,
     flash,
 }) {
+    useOrderUpdates(orderChannels)
     const managesFarm = Boolean(auth?.user?.manages_farm)
 
     return (

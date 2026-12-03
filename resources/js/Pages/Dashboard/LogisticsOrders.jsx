@@ -1,3 +1,4 @@
+import { useOrderUpdates } from '../../hooks/useOrderUpdates'
 import { useMemo, useState } from 'react'
 import { usePage } from '@inertiajs/react'
 import OwnerManagerOrdersPanel from '../../Components/Dashboard/OwnerManagerOrdersPanel'
@@ -14,6 +15,7 @@ export default function LogisticsOrders({
   flash,
 }) {
   const errors = usePage().props.errors ?? {}
+  useOrderUpdates(['logistics-orders'])
   const [agrivetId, setAgrivetId] = useState('')
   const [shopId, setShopId] = useState('')
   const base = logisticsBasePath(auth?.user?.user_type)

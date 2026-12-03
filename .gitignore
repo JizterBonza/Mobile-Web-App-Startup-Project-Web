@@ -6,6 +6,7 @@
 /storage/*.key
 /vendor
 .env
+.env.hosted
 .env.backup
 .env.production
 .phpunit.result.cache
@@ -35,7 +36,24 @@ database/migrations/2026_11_06_000001_seed_farm_test_orders.php
 /tests/*
 
 /docs
-/docs
 docs/mobile-farm-api.md
 /mobile_app/docs
 /docs
+
+# Track selected regression tests and their support files.
+!/tests/Feature/
+/tests/Feature/*
+!/tests/Feature/ReverbIntegrationTest.php
+!/tests/Feature/MobileMaintenanceTest.php
+!/tests/Concerns/
+/tests/Concerns/*
+!/tests/Concerns/InstallsPaymentSecuritySchema.php
+!/tests/js/
+!/docs/
+/docs/*
+!/docs/reverb-integration.md
+
+# Local verification output, never deployment assets.
+/storage/framework/reverb-build/
+/storage/framework/reverb-phpunit.log
+.env.hosted

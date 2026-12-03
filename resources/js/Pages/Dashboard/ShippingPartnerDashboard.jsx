@@ -1,3 +1,4 @@
+import { useOrderUpdates } from '../../hooks/useOrderUpdates'
 import { useState } from 'react'
 import { useForm, usePage } from '@inertiajs/react'
 import ShippingPartnerKlasmeytLayout from '../../Layouts/ShippingPartnerKlasmeytLayout'
@@ -236,6 +237,7 @@ const TABS = [
 
 export default function ShippingPartnerDashboard({ auth, orders = [], stats = {} }) {
     const { flash, errors } = usePage().props
+    useOrderUpdates(['shipping-orders', auth?.user?.id && 'App.Models.User.' + auth.user.id], ['orders', 'stats'])
     const [activeTab, setActiveTab] = useState('prepared')
     const visibleOrders = orders.filter((order) => order.tab === activeTab)
     const active = TABS.find((tab) => tab.id === activeTab) || TABS[0]

@@ -9,6 +9,8 @@ class OrderStatus extends Model
 {
     use HasFactory;
 
+    public const READY_FOR_DELIVERY = 'Ready for Delivery';
+
     /**
      * The table associated with the model.
      *
@@ -36,6 +38,11 @@ class OrderStatus extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function isReadyForDelivery(): bool
+    {
+        return $this->is_active && strcasecmp($this->stat_description, self::READY_FOR_DELIVERY) === 0;
     }
 
     /**

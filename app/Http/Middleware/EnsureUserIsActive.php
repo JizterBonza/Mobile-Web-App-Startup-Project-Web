@@ -43,6 +43,7 @@ class EnsureUserIsActive
         if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
                 'message' => $message,
+                'code' => 'account_inactive',
             ], 403);
         }
 

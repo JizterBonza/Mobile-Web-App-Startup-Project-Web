@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AgrivetController;
 use App\Http\Controllers\AppReleaseController;
+use App\Http\Controllers\MobileMaintenanceController;
 use App\Http\Controllers\BreederController;
 use App\Http\Controllers\FarmController;
 use App\Http\Controllers\FeaturedSectionController;
@@ -40,6 +41,10 @@ use App\Http\Controllers\PublicStorageController;
 use App\Http\Controllers\PublicAppDownloadController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+
+Route::post('/broadcasting/auth', \App\Http\Controllers\BroadcastAuthorizationController::class)
+    ->middleware(['auth:web', 'session.valid', 'throttle:120,1'])
+    ->name('broadcasting.auth');
 
 Route::post('/dashboard/notifications/{id}/open', [NotificationController::class, 'open'])
     ->middleware(['auth', 'session.valid'])
@@ -168,6 +173,7 @@ foreach (['super_admin' => 'super-admin', 'admin' => 'admin'] as $gamefowlRole =
 
             Route::get('gamefowls/bloodlines', [GamefowlLookupController::class, 'bloodlines'])->name('gamefowls.bloodlines');
             Route::post('gamefowls/bloodlines', [GamefowlLookupController::class, 'storeBloodline'])->name('gamefowls.bloodlines.store');
+            Route::get('gamefowls/bloodlines/{id}/rate-history', [GamefowlLookupController::class, 'bloodlineRateHistory'])->name('gamefowls.bloodlines.rate-history');
             Route::put('gamefowls/bloodlines/{id}', [GamefowlLookupController::class, 'updateBloodline'])->name('gamefowls.bloodlines.update');
             Route::delete('gamefowls/bloodlines/{id}', [GamefowlLookupController::class, 'destroyBloodline'])->name('gamefowls.bloodlines.destroy');
 
@@ -434,6 +440,12 @@ Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])->prefix('d
         Route::get('/{release}/download', [AppReleaseController::class, 'download'])->name('download');
     });
 });
+
+Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])
+    ->prefix('dashboard/super-admin/mobile-maintenance')->name('dashboard.super-admin.mobile-maintenance.')->group(function () {
+        Route::get('/', [MobileMaintenanceController::class, 'index'])->name('index');
+        Route::patch('/', [MobileMaintenanceController::class, 'update'])->name('update');
+    });
 
 Route::middleware(['auth', 'session.valid', 'user.type:owner_manager'])->prefix('dashboard/owner-manager')->name('dashboard.owner-manager.')->group(function () {
     Route::get('/', [DashboardController::class, 'ownerManager'])->name('index');
