@@ -8,6 +8,7 @@ use App\Models\FarmCartItem;
 use App\Models\FarmGamefowlListing;
 use App\Models\FarmOrder;
 use App\Models\GamefowlCatalog;
+use App\Models\MobileCheckoutSetting;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Payment;
@@ -168,6 +169,9 @@ class FarmCheckoutService
 
                 return [$existing, false];
             }
+
+            MobileCheckoutSetting::ensureOrderingIsOpen();
+
             try {
                 $quote = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
             } catch (DecryptException|\JsonException $e) {

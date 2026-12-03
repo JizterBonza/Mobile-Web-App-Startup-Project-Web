@@ -40,10 +40,14 @@ docs/mobile-farm-api.md
 /mobile_app/docs
 /docs
 
-# Track only the Reverb implementation's new tests and deployment guide.
+# Track selected regression tests and their support files.
 !/tests/Feature/
 /tests/Feature/*
 !/tests/Feature/ReverbIntegrationTest.php
+!/tests/Feature/MobileMaintenanceTest.php
+!/tests/Concerns/
+/tests/Concerns/*
+!/tests/Concerns/InstallsPaymentSecuritySchema.php
 !/tests/js/
 !/docs/
 /docs/*
