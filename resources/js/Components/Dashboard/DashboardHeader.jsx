@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, router, useForm, usePage } from '@inertiajs/react'
-import { Bell, ChevronDown, CreditCard, History, LogOut, Map, MapPinned, MessageSquareMore, Package, RefreshCw, Settings, Ship, SlidersHorizontal, Smartphone, Star, Ticket, Truck, Undo2, Wallet } from 'lucide-react'
+import { Bell, ChevronDown, CreditCard, History, LogOut, Map, MapPinned, MessageSquareMore, Package, RefreshCw, Settings, Ship, SlidersHorizontal, Smartphone, Star, Ticket, Truck, Undo2, Wallet, Wrench } from 'lucide-react'
 import primaryLogo from '../../../../Logo/Primary Logo.png'
 import { useNotificationUpdates } from '../../hooks/useNotificationUpdates'
 
@@ -479,6 +479,7 @@ export const SUPER_ADMIN_DROPDOWN_NAV = [
     { label: 'Districts', href: '/dashboard/super-admin/districts', Icon: MapPinned },
     { label: 'Zones', href: '/dashboard/super-admin/zones', Icon: Map },
     { label: 'APK Management', id: 'apk-management', href: '/dashboard/super-admin/apk-management', Icon: Smartphone },
+    { label: 'Mobile Maintenance', id: 'mobile-maintenance', href: '/dashboard/super-admin/mobile-maintenance', Icon: Wrench },
 ]
 
 export const ADMIN_HEADER_NAV = [

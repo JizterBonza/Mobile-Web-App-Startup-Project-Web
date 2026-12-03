@@ -7,6 +7,7 @@ use App\Jobs\SendPendingPaymentReminder;
 use App\Models\Address;
 use App\Models\Cart;
 use App\Models\Item;
+use App\Models\MobileCheckoutSetting;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderDetail;
@@ -1114,6 +1115,8 @@ class OrderController extends Controller
 
         // Use database transaction to ensure atomicity and prevent race conditions
         $response = DB::transaction(function () use ($data, $paymentMethod, $isCod, $user, $address) {
+            MobileCheckoutSetting::ensureOrderingIsOpen();
+
             $cartIds = array_column($data['items'], 'cart_id');
             $ownedCartCount = Cart::where('user_id', $user->id)
                 ->whereIn('id', $cartIds)
