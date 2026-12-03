@@ -7,8 +7,10 @@ use App\Models\FarmCartItem;
 use App\Models\FarmGamefowlListing;
 use App\Models\FarmOrder;
 use App\Models\GamefowlCatalog;
+use App\Models\MobileCheckoutSetting;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\ProductCatalog;
 use App\Models\User;
 use App\Services\FarmOrderService;
 use App\Services\PaymentMethodResolver;
@@ -17,6 +19,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -60,6 +63,8 @@ class FarmCheckoutTest extends TestCase
         $this->createSchema();
         (require database_path('migrations/2026_10_27_000001_create_farm_checkout_tables.php'))->up();
         (require database_path('migrations/2026_10_30_000001_expand_payment_statuses_for_farm_checkout.php'))->up();
+        (require database_path('migrations/2026_11_26_000002_add_markup_columns_to_farm_order_items.php'))->up();
+        (require database_path('migrations/2026_12_04_000001_create_mobile_checkout_settings_table.php'))->up();
         $this->installPaymentSecuritySchema();
         $this->farm = Farm::create(['name' => 'Test Farm', 'address' => 'Bay, Laguna', 'status' => 'active', 'latitude' => 14.0, 'longitude' => 121.0]);
         $this->customer = $this->user('customer');
@@ -203,6 +208,83 @@ class FarmCheckoutTest extends TestCase
         $this->assertSame(4, $entry->listing->fresh()->reserved_stock);
         $this->assertDatabaseCount('farm_cart_items', 0);
         $this->postJson('/api/farm-orders', ['quote_token' => 'different'], ['Idempotency-Key' => 'same-key'])->assertConflict();
+    }
+
+    public function test_mobile_maintenance_blocks_new_farm_orders_but_allows_replays_quotes_and_existing_payments(): void
+    {
+        $existingEntry = $this->entry();
+        $existingInput = $this->orderInput($this->quote([$existingEntry->id], 'pickup'));
+        $existingHeaders = ['Idempotency-Key' => 'existing-order'];
+        $created = $this->postJson('/api/farm-orders', $existingInput, $existingHeaders)->assertCreated();
+        $existingOrder = FarmOrder::findOrFail($created->json('data.id'));
+
+        MobileCheckoutSetting::query()->whereKey(MobileCheckoutSetting::ID)->update(['maintenance_enabled' => true]);
+        $entry = $this->entry();
+        $input = $this->orderInput($this->quote([$entry->id], 'pickup'));
+        $headers = ['Idempotency-Key' => 'new-order'];
+        $this->postJson('/api/farm-orders', $input, $headers)
+            ->assertStatus(503)->assertJsonPath('code', 'CHECKOUT_MAINTENANCE');
+        $this->assertDatabaseCount('farm_orders', 1);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('farm_cart_items', ['id' => $entry->id]);
+        $this->assertSame(0, $entry->listing->fresh()->reserved_stock);
+        Http::assertNothingSent();
+
+        $this->postJson('/api/farm-orders', $existingInput, $existingHeaders)
+            ->assertOk()->assertJsonPath('data.id', $existingOrder->id);
+        $this->postJson('/api/farm-orders/'.$existingOrder->order_id.'/payment-session', ['purpose' => 'deposit'])->assertOk();
+
+        MobileCheckoutSetting::query()->whereKey(MobileCheckoutSetting::ID)->update(['maintenance_enabled' => false]);
+        $this->postJson('/api/farm-orders', $input, $headers)->assertCreated();
+        $this->assertDatabaseCount('farm_orders', 2);
+        $this->assertSame(1, $entry->listing->fresh()->reserved_stock);
+    }
+
+    public function test_mobile_maintenance_pauses_agrivet_orders_and_preserves_existing_payments(): void
+    {
+        Queue::fake();
+        $this->installAgrivetCheckoutSchema();
+        Sanctum::actingAs($this->customer);
+
+        $shopId = DB::table('shops')->insertGetId(['user_id' => $this->owner->id, 'shop_name' => 'Feed shop']);
+        $itemId = DB::table('items')->insertGetId([
+            'shop_id' => $shopId, 'item_name' => 'Feed', 'item_price' => 1000, 'item_quantity' => 10,
+        ]);
+        $cart = ['user_id' => $this->customer->id, 'item_id' => $itemId, 'price_snapshot' => 1000];
+        $input = [
+            'subtotal' => 1000, 'total_amount' => 1000, 'shipping_address' => 'Customer address',
+            'shipping_address_id' => 1, 'delivery_method_id' => 3,
+            'items' => [[
+                'cart_id' => DB::table('carts')->insertGetId($cart), 'item_id' => $itemId,
+                'shop_id' => $shopId, 'quantity' => 1, 'price_at_purchase' => 1000,
+            ]],
+        ];
+        $existing = $this->postJson('/api/orders/create', $input)->assertCreated();
+        $this->assertNotEmpty($existing->json('checkout_url'));
+        $cartId = DB::table('carts')->insertGetId($cart);
+        $input['items'][0]['cart_id'] = $cartId;
+
+        MobileCheckoutSetting::query()->whereKey(MobileCheckoutSetting::ID)->update(['maintenance_enabled' => true]);
+        $this->postJson('/api/orders/calculate-fee', $input)->assertOk();
+        $this->postJson('/api/orders/create', $input)->assertStatus(503)->assertExactJson([
+            'success' => false, 'code' => 'CHECKOUT_MAINTENANCE',
+            'message' => 'Checkout is temporarily paused for maintenance. Please try again later.',
+        ]);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('carts', ['id' => $cartId, 'status' => 'active']);
+        $this->assertDatabaseHas('items', ['id' => $itemId, 'item_quantity' => 9]);
+        $this->assertSame(1, $this->sessionsCreated);
+
+        $this->postJson('/api/orders/'.$existing->json('data.id').'/payment-session')
+            ->assertOk()->assertJsonPath('checkout_url', $existing->json('checkout_url'));
+
+        MobileCheckoutSetting::query()->whereKey(MobileCheckoutSetting::ID)->update(['maintenance_enabled' => false]);
+        $this->postJson('/api/orders/create', $input)->assertCreated();
+        $this->assertDatabaseCount('orders', 2);
+        $this->assertDatabaseHas('carts', ['id' => $cartId, 'status' => 'co']);
+        $this->assertDatabaseHas('items', ['id' => $itemId, 'item_quantity' => 8]);
     }
 
     public function test_stale_expired_and_manipulated_quotes_are_rejected(): void
@@ -1096,6 +1178,41 @@ class FarmCheckoutTest extends TestCase
         ], $raw);
     }
 
+    private function installAgrivetCheckoutSchema(): void
+    {
+        foreach ([
+            '2025_10_29_145402_create_shops_table.php',
+            '2025_10_29_145452_create_items_table.php',
+            '2025_10_29_145557_create_carts_table.php',
+            '2025_10_29_145827_create_order_items_table.php',
+            '2026_02_11_000001_create_order_logs_table.php',
+            '2026_06_03_000001_add_discount_audit_fields_to_order_items_table.php',
+            '2026_06_19_000000_add_platform_fee_to_order_items_table.php',
+            '2026_06_21_000001_create_delivery_revenue_settings_table.php',
+            '2026_06_21_000002_add_delivery_fee_breakdown_to_order_details_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+
+        ProductCatalog::clearListedLookups();
+        Schema::create('product_catalog', function (Blueprint $table) {
+            $table->id();
+            $table->string('status');
+        });
+        Schema::create('order_status', function (Blueprint $table) {
+            $table->id();
+            $table->string('stat_description');
+        });
+        DB::table('order_status')->insert(['id' => 1, 'stat_description' => 'Pending']);
+        Schema::table('order_details', function (Blueprint $table) {
+            $table->foreignId('voucher_id')->nullable();
+            $table->string('voucher_code')->nullable();
+            $table->decimal('voucher_discount_amount', 10, 2)->default(0);
+        });
+        Schema::table('order_items', fn (Blueprint $table) => $table->string('item_name_at_purchase')->nullable());
+        Schema::table('order_logs', fn (Blueprint $table) => $table->foreignId('order_shop_id')->nullable());
+    }
+
     private function createSchema(): void
     {
         Schema::create('users', function (Blueprint $t) {
@@ -1118,9 +1235,15 @@ class FarmCheckoutTest extends TestCase
             $t->string('status');
             $t->timestamps();
         });
+        Schema::create('gamefowl_lookups', function (Blueprint $t) {
+            $t->id();
+            $t->string('type');
+            $t->decimal('rate', 5, 2)->nullable();
+        });
         Schema::create('gamefowl_catalog', function (Blueprint $t) {
             $t->id();
             $t->string('name');
+            $t->unsignedBigInteger('bloodline_id')->nullable();
             $t->string('sex');
             $t->json('images')->nullable();
             $t->string('status');

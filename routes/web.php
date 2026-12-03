@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AgrivetController;
 use App\Http\Controllers\AppReleaseController;
+use App\Http\Controllers\MobileMaintenanceController;
 use App\Http\Controllers\BreederController;
 use App\Http\Controllers\FarmController;
 use App\Http\Controllers\FeaturedSectionController;
@@ -439,6 +440,12 @@ Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])->prefix('d
         Route::get('/{release}/download', [AppReleaseController::class, 'download'])->name('download');
     });
 });
+
+Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])
+    ->prefix('dashboard/super-admin/mobile-maintenance')->name('dashboard.super-admin.mobile-maintenance.')->group(function () {
+        Route::get('/', [MobileMaintenanceController::class, 'index'])->name('index');
+        Route::patch('/', [MobileMaintenanceController::class, 'update'])->name('update');
+    });
 
 Route::middleware(['auth', 'session.valid', 'user.type:owner_manager'])->prefix('dashboard/owner-manager')->name('dashboard.owner-manager.')->group(function () {
     Route::get('/', [DashboardController::class, 'ownerManager'])->name('index');
