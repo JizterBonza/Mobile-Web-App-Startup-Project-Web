@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import RiderZonePicker from "../../Components/RiderZonePicker";
 import { Head, useForm, router } from "@inertiajs/react";
 import {
     Bike,
@@ -164,7 +165,7 @@ function AccountsShell({ auth, title, children }) {
     );
 }
 
-export default function Accounts({ auth, users = [], flash }) {
+export default function Accounts({ auth, users = [], zones = [], flash }) {
     useDashboardSession();
 
     const clearAllForm = useForm({});
@@ -202,6 +203,7 @@ export default function Accounts({ auth, users = [], flash }) {
     });
 
     const editForm = useForm({
+        zone_ids: [],
         first_name: "",
         middle_name: "",
         last_name: "",
@@ -539,6 +541,7 @@ export default function Accounts({ auth, users = [], flash }) {
     const handleEditUser = (user) => {
         setSelectedUser(user);
         editForm.setData({
+            zone_ids: user.zone_ids ?? [],
             first_name: user.first_name,
             middle_name: user.middle_name || "",
             last_name: user.last_name,
@@ -903,6 +906,11 @@ export default function Accounts({ auth, users = [], flash }) {
                                                     <div className="text-xs text-[#6B7280]">
                                                         {accountMeta}
                                                     </div>
+                                                    {user.user_type === "rider" && (
+                                                        <div className="text-xs text-[#6B7280]">
+                                                            {user.zone_names?.length ? user.zone_names.join(", ") : "No zones assigned"}
+                                                        </div>
+                                                    )}
                                                 </div>
 
                                                 <div className="flex items-center gap-3">
@@ -1693,6 +1701,9 @@ export default function Accounts({ auth, users = [], flash }) {
                                             </select>,
                                         )}
                                     </div>
+                                    {editForm.data.user_type === "rider" && (
+                                        <RiderZonePicker zones={zones} form={editForm} />
+                                    )}
                                 </div>
                                 <div className="flex justify-end gap-3 border-t border-[#E5E7EB] bg-[#F9FAFB] px-6 py-4">
                                     <button

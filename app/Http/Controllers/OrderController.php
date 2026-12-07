@@ -235,11 +235,18 @@ class OrderController extends Controller
             ]);
         }
 
-        return $this->readyOrderCardResponse(
-            OrderShop::query()
-                ->where('order_status', $readyStatusId)
-                ->whereNull('rider_id')
-        );
+        $query = OrderShop::query()
+            ->where('order_status', $readyStatusId)
+            ->whereNull('rider_id');
+
+        if ($request->user()->user_type === User::TYPE_RIDER) {
+            $zoneIds = $request->user()->riderZones()->pluck('zones.id');
+            if ($zoneIds->isNotEmpty()) {
+                $query->whereHas('shop', fn ($shop) => $shop->whereIn('zone_id', $zoneIds));
+            }
+        }
+
+        return $this->readyOrderCardResponse($query);
     }
 
     /**

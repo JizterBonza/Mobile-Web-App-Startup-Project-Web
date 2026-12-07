@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import RiderZonePicker from "../../Components/RiderZonePicker";
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, AlertTriangle, Upload, Trash2 } from 'lucide-react'
 import KlasmeytDashboardLayout from '../../Layouts/KlasmeytDashboardLayout'
@@ -20,7 +21,7 @@ function RiderRegistrationShell({ auth, title, children }) {
     return <KlasmeytDashboardLayout auth={auth} title={title}>{children}</KlasmeytDashboardLayout>
 }
 
-export default function RiderRegistration({ auth }) {
+export default function RiderRegistration({ auth, zones = [] }) {
     useDashboardSession()
 
     const accountsUrl =
@@ -38,6 +39,7 @@ export default function RiderRegistration({ auth }) {
     })
 
     const form = useForm({
+        zone_ids: [],
         first_name: '',
         middle_name: '',
         last_name: '',
@@ -189,6 +191,7 @@ export default function RiderRegistration({ auth }) {
     }
 
     const serverErrorKeys = [
+        ...Object.keys(form.errors).filter((key) => key === 'zone_ids' || key.startsWith('zone_ids.')),
         'error',
         'first_name',
         'middle_name',
@@ -486,6 +489,7 @@ export default function RiderRegistration({ auth }) {
                                             />
                                         </div>
                                     </div>
+                                    <RiderZonePicker zones={zones} form={form} />
                                 </div>
                             )}
 

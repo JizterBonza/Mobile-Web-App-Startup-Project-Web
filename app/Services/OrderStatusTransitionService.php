@@ -285,6 +285,12 @@ class OrderStatusTransitionService
         }
 
         return DB::transaction(function () use ($actor, $ids, $orderId, $readyStatus) {
+            $rider = User::query()->lockForUpdate()->findOrFail($actor->id);
+            if ($rider->user_type !== User::TYPE_RIDER) {
+                throw new AuthorizationException('Only riders may accept orders for delivery.');
+            }
+
+            $zoneIds = $rider->riderZones()->pluck('zones.id');
             $legs = OrderShop::query()
                 ->whereIn('id', $ids)
                 ->orderBy('id')
@@ -311,6 +317,16 @@ class OrderStatusTransitionService
                 throw ValidationException::withMessages([
                     'order_shop_ids' => ['One or more selected shop pickups are no longer available.'],
                 ])->status(409);
+            }
+
+            if ($zoneIds->isNotEmpty()) {
+                $legs->load('shop:id,zone_id');
+                if ($legs->contains(fn (OrderShop $leg) => $leg->rider_id === null
+                    && ! $zoneIds->contains($leg->shop?->zone_id))) {
+                    throw ValidationException::withMessages([
+                        'order_shop_ids' => ['One or more selected shop pickups are outside your assigned zones.'],
+                    ])->status(409);
+                }
             }
 
             $legs->load('status');

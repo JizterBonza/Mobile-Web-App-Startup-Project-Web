@@ -1144,6 +1144,46 @@ class OrderStatusHistoryTest extends TestCase
             ->assertJsonCount(0, 'data.proof_of_delivery.groups');
     }
 
+    public function test_rider_sees_and_accepts_pickups_in_multiple_assigned_zones(): void
+    {
+        [, $rider, $orderId, $firstLeg] = $this->makeOrder(4);
+        $firstLeg->update(['rider_id' => null]);
+        DB::table('zones')->insert([['id' => 1], ['id' => 2], ['id' => 3]]);
+        DB::table('shops')->where('id', $firstLeg->shop_id)->update(['zone_id' => 1]);
+        $additionalLegs = [];
+        foreach ([2, 3] as $zoneId) {
+            $shopId = $this->makeShop("Zone {$zoneId} Pickup");
+            DB::table('shops')->where('id', $shopId)->update(['zone_id' => $zoneId]);
+            $additionalLegs[$zoneId] = DB::table('order_shops')->insertGetId([
+                'order_id' => $orderId,
+                'shop_id' => $shopId,
+                'order_status' => 4,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $rider->riderZones()->sync([1, 2]);
+        Sanctum::actingAs($rider);
+
+        $this->getJson('/api/orders/ready-for-delivery')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.0.available_order_shops')
+            ->assertJsonFragment(['order_shop_id' => $firstLeg->id])
+            ->assertJsonFragment(['order_shop_id' => $additionalLegs[2]])
+            ->assertJsonMissing(['order_shop_id' => $additionalLegs[3]]);
+
+        $this->postJson("/api/orders/{$orderId}/accept", [
+            'order_shop_ids' => [$firstLeg->id, $additionalLegs[3]],
+        ])->assertConflict();
+        $this->assertNull($firstLeg->refresh()->rider_id);
+
+        $this->postJson("/api/orders/{$orderId}/accept", [
+            'order_shop_ids' => [$firstLeg->id, $additionalLegs[2]],
+        ])->assertOk()
+            ->assertJsonPath('data.newly_assigned_order_shop_ids', [$firstLeg->id, $additionalLegs[2]]);
+    }
+
     public function test_rider_accepts_all_selected_ready_legs_atomically_and_idempotently(): void
     {
         Event::fake([RiderOrdersChanged::class]);
@@ -1975,8 +2015,12 @@ class OrderStatusHistoryTest extends TestCase
             $table->rememberToken();
             $table->timestamps();
         });
+        Schema::create('zones', fn (Blueprint $table) => $table->id());
+        $migration = require database_path('migrations/2026_12_07_000000_create_rider_zone_table.php');
+        $migration->up();
         Schema::create('shops', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('zone_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedBigInteger('agrivet_id')->nullable();
             $table->string('shop_name');
             $table->string('shop_address')->nullable();
