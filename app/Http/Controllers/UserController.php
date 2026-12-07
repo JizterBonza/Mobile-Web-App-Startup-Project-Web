@@ -45,6 +45,14 @@ class UserController extends Controller
                     'mobile_number' => $user->userDetail->mobile_number ?? '',
                     'company_name' => $user->managedShippingPartner->name ?? '',
                     'user_type' => $user->user_type,
+                    'owner_manager_business_type' => $user->user_type === User::TYPE_OWNER_MANAGER
+                        ? match (true) {
+                            (bool) $user->farm_id && (bool) $user->agrivet_id => 'Farm and Agrivet',
+                            (bool) $user->farm_id => 'Farm',
+                            (bool) $user->agrivet_id => 'Agrivet',
+                            default => 'Unassigned',
+                        }
+                        : null,
                     'status' => $user->effectiveStatus(),
                     'status_locked' => $user->accessLockedByOrganization(),
                     'username' => $user->userCredential->username ?? '',

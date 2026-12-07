@@ -36,6 +36,8 @@ const ROLE_ORDER = [
     "shipping_partner",
 ];
 
+const OWNER_MANAGER_BUSINESS_TYPES = ["Farm", "Agrivet"];
+
 const ROLE_META = {
     super_admin: { label: "Super Admin", Icon: Shield, iconBg: "bg-[#244693]" },
     admin: { label: "Admin", Icon: UserCog, iconBg: "bg-[#102059]" },
@@ -67,7 +69,7 @@ const CREATE_ROLE_DESCRIPTIONS = {
     admin: "Administrative access to manage operations",
     vendor: "Product vendor or store owner",
     owner_manager:
-        "Manages an Agrivet business and its stores (dashboard login)",
+        "Manages a Farm or Agrivet business (dashboard login)",
     veterinarian: "Licensed veterinary professional",
     breeder: "Register a breeder and its farm",
     customer: "End customer account",
@@ -369,20 +371,21 @@ export default function Accounts({ auth, users = [], flash }) {
         return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     };
 
-    const getUserTypeLabel = (userType) => {
+    const getUserTypeLabel = (userType, businessType) => {
         const type = userTypes.find((t) => t.value === userType);
-        if (type) {
-            return type.label;
-        }
-        return ROLE_META[userType]?.label || userType;
+        const label = type?.label || ROLE_META[userType]?.label || userType;
+
+        return businessType ? `${label} (${businessType})` : label;
     };
+
+    const [roleFilter, businessTypeFilter] = accountRoleFilter.split(":");
 
     const sortedAccounts = useMemo(() => {
         const q = accountSearchQuery.trim().toLowerCase();
         let list = users.filter((u) => {
             if (
-                accountRoleFilter !== "All" &&
-                u.user_type !== accountRoleFilter
+                (roleFilter !== "All" && u.user_type !== roleFilter) ||
+                (businessTypeFilter && u.owner_manager_business_type !== businessTypeFilter)
             ) {
                 return false;
             }
@@ -398,7 +401,7 @@ export default function Accounts({ auth, users = [], flash }) {
             }
             const name =
                 `${u.first_name} ${u.middle_name || ""} ${u.last_name}`.toLowerCase();
-            const roleLabel = getUserTypeLabel(u.user_type).toLowerCase();
+            const roleLabel = getUserTypeLabel(u.user_type, u.owner_manager_business_type).toLowerCase();
             return (
                 name.includes(q) ||
                 (u.email || "").toLowerCase().includes(q) ||
@@ -419,8 +422,8 @@ export default function Accounts({ auth, users = [], flash }) {
                 return tb - ta;
             }
             if (accountSortBy === "role") {
-                return getUserTypeLabel(a.user_type).localeCompare(
-                    getUserTypeLabel(b.user_type),
+                return getUserTypeLabel(a.user_type, a.owner_manager_business_type).localeCompare(
+                    getUserTypeLabel(b.user_type, b.owner_manager_business_type),
                 );
             }
             return 0;
@@ -430,7 +433,8 @@ export default function Accounts({ auth, users = [], flash }) {
     }, [
         users,
         accountSearchQuery,
-        accountRoleFilter,
+        roleFilter,
+        businessTypeFilter,
         accountStatusFilter,
         accountSortBy,
         auth?.user?.user_type,
@@ -784,11 +788,21 @@ export default function Accounts({ auth, users = [], flash }) {
                                     style={{ borderRadius: "0.6rem" }}
                                 >
                                     <option value="All">All Roles</option>
-                                    {allowedTypeValues.map((v) => (
-                                        <option key={v} value={v}>
-                                            {getUserTypeLabel(v)}
-                                        </option>
-                                    ))}
+                                    {allowedTypeValues.flatMap((role) => {
+                                        const labels = role === "owner_manager"
+                                            ? [undefined, ...OWNER_MANAGER_BUSINESS_TYPES]
+                                            : [undefined];
+
+                                        return labels.map((businessType) => {
+                                            const value = businessType ? `${role}:${businessType}` : role;
+
+                                            return (
+                                                <option key={value} value={value}>
+                                                    {getUserTypeLabel(role, businessType)}
+                                                </option>
+                                            );
+                                        });
+                                    })}
                                 </select>
                             </div>
                             <div>
@@ -868,7 +882,7 @@ export default function Accounts({ auth, users = [], flash }) {
                                 const accountTitle = linkedCompany || displayName(user);
                                 const accountMeta = linkedCompany
                                     ? `Shipping Partner • Linked user: ${displayName(user)} • ${user.email || "—"} • Added ${addedDate}`
-                                    : `${getUserTypeLabel(user.user_type)} • ${user.email || "—"} • Added ${addedDate}`;
+                                    : `${getUserTypeLabel(user.user_type, user.owner_manager_business_type)} • ${user.email || "—"} • Added ${addedDate}`;
                                 return (
                                     <div
                                         key={user.id}
@@ -1004,7 +1018,7 @@ export default function Accounts({ auth, users = [], flash }) {
                             {accountSearchQuery &&
                                 ` matching "${accountSearchQuery}"`}
                             {accountRoleFilter !== "All" &&
-                                ` • Role: ${getUserTypeLabel(accountRoleFilter)}`}
+                                ` • Role: ${getUserTypeLabel(roleFilter, businessTypeFilter)}`}
                             {accountStatusFilter !== "All" &&
                                 ` • Status: ${accountStatusFilter}`}
                         </p>
