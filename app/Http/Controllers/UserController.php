@@ -8,6 +8,7 @@ use App\Models\ShippingPartner;
 use App\Models\User;
 use App\Models\UserDetail;
 use App\Models\UserCredential;
+use App\Models\Zone;
 use App\Services\UserWelcomeEmailService;
 use App\Support\PublicStorage;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class UserController extends Controller
     public function index()
     {
         $currentUser = auth()->user();
-        $query = User::with(['userDetail', 'userCredential', 'managedShippingPartner', 'managedAgrivet', 'agrivets']);
+        $query = User::with(['userDetail', 'userCredential', 'managedShippingPartner', 'managedAgrivet', 'agrivets', 'riderZones:id,name']);
 
         // If current user is Admin, filter to show only operational roles they manage
         if ($currentUser->user_type === 'admin') {
@@ -43,8 +44,18 @@ class UserController extends Controller
                     'last_name' => $user->userDetail->last_name ?? '',
                     'email' => $user->userDetail->email ?? '',
                     'mobile_number' => $user->userDetail->mobile_number ?? '',
+                    'zone_ids' => $user->riderZones->modelKeys(),
+                    'zone_names' => $user->riderZones->pluck('name')->sort()->values(),
                     'company_name' => $user->managedShippingPartner->name ?? '',
                     'user_type' => $user->user_type,
+                    'owner_manager_business_type' => $user->user_type === User::TYPE_OWNER_MANAGER
+                        ? match (true) {
+                            (bool) $user->farm_id && (bool) $user->agrivet_id => 'Farm and Agrivet',
+                            (bool) $user->farm_id => 'Farm',
+                            (bool) $user->agrivet_id => 'Agrivet',
+                            default => 'Unassigned',
+                        }
+                        : null,
                     'status' => $user->effectiveStatus(),
                     'status_locked' => $user->accessLockedByOrganization(),
                     'username' => $user->userCredential->username ?? '',
@@ -55,6 +66,7 @@ class UserController extends Controller
 
         return Inertia::render('Dashboard/Accounts', [
             'users' => $users,
+            'zones' => Zone::orderBy('name')->get(['id', 'name', 'status']),
         ]);
     }
 
@@ -130,7 +142,9 @@ class UserController extends Controller
      */
     public function riderRegistration()
     {
-        return Inertia::render('Dashboard/RiderRegistration');
+        return Inertia::render('Dashboard/RiderRegistration', [
+            'zones' => Zone::orderBy('name')->get(['id', 'name', 'status']),
+        ]);
     }
 
     /**
@@ -197,6 +211,8 @@ class UserController extends Controller
         if ($request->user_type === 'rider') {
             $rules['mobile_number'] = 'required|string|max:20';
             $rules = array_merge($rules, [
+                'zone_ids' => 'sometimes|array',
+                'zone_ids.*' => 'integer|distinct|exists:zones,id',
                 'rider_license_number' => 'required|string|max:100',
                 'rider_vehicle_type' => 'required|string|max:50',
                 'rider_vehicle_brand' => 'required|string|max:100',
@@ -302,6 +318,9 @@ class UserController extends Controller
             }
 
             $user = User::create($userAttributes);
+            if ($user->user_type === User::TYPE_RIDER && $request->has('zone_ids')) {
+                $user->riderZones()->sync($request->input('zone_ids'));
+            }
 
             if ($request->user_type === 'veterinarian' && $request->hasFile('license_front') && $request->hasFile('license_back')) {
                 $frontPath = $request->file('license_front')->store("veterinarian-licenses/{$user->id}", 'public');
@@ -413,12 +432,15 @@ class UserController extends Controller
             'username' => 'nullable|string|max:100|unique:user_credentials,username,' . $user->user_credential_id,
             'user_type' => ['required', 'string', 'in:' . implode(',', $allowedUserTypes)],
             'status' => 'nullable|string|in:active,inactive',
+            'zone_ids' => 'sometimes|array',
+            'zone_ids.*' => 'integer|distinct|exists:zones,id',
         ]);
 
         try {
             DB::beginTransaction();
 
-            $user->load(['userDetail', 'userCredential']);
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $user->load(['userDetail', 'userCredential', 'riderZones:id,name']);
             $oldValues = $user->toArray();
             if (isset($oldValues['user_credential'])) {
                 $oldValues['user_credential'] = array_diff_key($oldValues['user_credential'], ['password_hash' => 1]);
@@ -451,10 +473,16 @@ class UserController extends Controller
                 'user_type' => $request->user_type,
             ]);
 
+            if ($user->user_type !== User::TYPE_RIDER) {
+                $user->riderZones()->detach();
+            } elseif ($request->has('zone_ids')) {
+                $user->riderZones()->sync($request->input('zone_ids'));
+            }
+
             DB::commit();
 
             $user->refresh();
-            $user->load(['userDetail', 'userCredential']);
+            $user->load(['userDetail', 'userCredential', 'riderZones:id,name']);
             $newValues = $user->toArray();
             if (isset($newValues['user_credential'])) {
                 $newValues['user_credential'] = array_diff_key($newValues['user_credential'], ['password_hash' => 1]);

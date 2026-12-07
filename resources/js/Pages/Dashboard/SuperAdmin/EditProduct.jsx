@@ -319,10 +319,8 @@ export default function SuperAdminEditProduct({
                                     value={form.data.description}
                                     onChange={e => form.setData('description', e.target.value)}
                                     rows={4}
-                                    maxLength={320}
-                                    placeholder="Enter product description (max 320 characters)"
+                                    placeholder="Enter product description"
                                 />
-                                <p className="mt-1 text-right text-xs text-[#6B7280]">{form.data.description.length}/320 characters</p>
                                 {form.errors.description && <p className="mt-1 text-xs text-[#E20E28]">{form.errors.description}</p>}
                             </div>
 
