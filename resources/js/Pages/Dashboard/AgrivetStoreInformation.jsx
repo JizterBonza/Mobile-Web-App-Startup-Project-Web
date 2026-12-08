@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CheckCircle,
   Clock,
+  Download,
   Filter,
   Heart,
   Info,
@@ -1576,6 +1577,36 @@ export default function AgrivetStoreInformation({
     [productListings]
   )
   const deactivatedListingTotal = productListings.length - activeListingTotal
+  const handleExportListings = () => {
+    const escapeCell = (value) => {
+      const text = String(value ?? '')
+      const safeText = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text
+      return `"${safeText.replaceAll('"', '""')}"`
+    }
+
+    const rows = [
+      ['Product', 'Brand', 'Category', 'Unit', 'Price (PHP)', 'Stock', 'Status'],
+      ...activeListings.map((listing) => [
+        listing.productName,
+        listing.brand,
+        listing.category,
+        listing.unit,
+        listing.price.toFixed(2),
+        listing.stock,
+        getProductStatus(listing),
+      ]),
+    ]
+    const csv = rows.map((row) => row.map(escapeCell).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'product-listings.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const canManageListing = (listing) => canAddListings && Boolean(getListingItemUpdateUrl(listing.id))
   const isListView = (isOwnerManager || isVendor) && listingView === 'list'
 
@@ -2204,6 +2235,15 @@ export default function AgrivetStoreInformation({
                         >
                           <Package className="w-4 h-4" />
                           Create Bundle
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleExportListings}
+                          disabled={activeListings.length === 0}
+                          className="flex items-center gap-2 px-4 py-2.5 border-2 border-[#187647] text-[#187647] text-sm font-semibold rounded-lg hover:bg-[#F0FDF4] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Download className="w-4 h-4" aria-hidden="true" />
+                          Export
                         </button>
                       </div>
                     )}
