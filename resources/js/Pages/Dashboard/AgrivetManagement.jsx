@@ -3,7 +3,6 @@ import { Link, useForm, router } from '@inertiajs/react'
 import { Search, Trash2, Pencil, Store, Upload, X } from 'lucide-react'
 import SuperAdminOrAdminLayout from '../../Layouts/SuperAdminOrAdminLayout'
 import { storageUrl } from '../../utils/storageUrl'
-import { formatHalfDaySchedule } from '../../utils/storeSchedule'
 
 function getInitials(name) {
   if (!name || typeof name !== 'string') return '?'
@@ -16,56 +15,6 @@ function getInitials(name) {
 
 function agrivetImageUrl(imageUrl) {
   return storageUrl(imageUrl)
-}
-
-function parseAgrivetPermits(permits) {
-  if (!permits || typeof permits !== 'string') {
-    return { type: 'text', notes: '' }
-  }
-
-  const trimmed = permits.trim()
-  if (!trimmed.startsWith('{')) {
-    return { type: 'text', notes: permits }
-  }
-
-  try {
-    const parsed = JSON.parse(trimmed)
-    if (parsed && typeof parsed === 'object') {
-      const hasStructured =
-        'permit_document_url' in parsed ||
-        'operating_days' in parsed ||
-        'operating_hours' in parsed
-
-      if (hasStructured) {
-        return {
-          type: 'structured',
-          permitDocumentUrl: parsed.permit_document_url || null,
-          operatingDays: parsed.operating_days || '',
-          operatingHours: parsed.operating_hours || '',
-          halfDaySchedule: parsed.half_day_schedule || '',
-          notes: parsed.notes || '',
-        }
-      }
-    }
-  } catch {
-    // Not valid JSON — treat as plain text.
-  }
-
-  return { type: 'text', notes: permits }
-}
-
-function serializeAgrivetPermits(structured, notes) {
-  return JSON.stringify({
-    permit_document_url: structured.permitDocumentUrl,
-    operating_days: structured.operatingDays,
-    operating_hours: structured.operatingHours,
-    half_day_schedule: structured.halfDaySchedule || '',
-    notes: notes || '',
-  })
-}
-
-function isPermitPdf(url) {
-  return Boolean(url && /\.pdf(\?|$)/i.test(url))
 }
 
 export default function AgrivetManagement({ auth, agrivets = [], flash }) {
@@ -83,7 +32,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
   const [addBannerPreview, setAddBannerPreview] = useState(null)
   const [editLogoPreview, setEditLogoPreview] = useState(null)
   const [editBannerPreview, setEditBannerPreview] = useState(null)
-  const [editPermitsStructured, setEditPermitsStructured] = useState(null)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('name')
@@ -99,7 +47,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
     description: '',
     contact_number: '',
     email: '',
-    permits: '',
     logo: null,
     banner: null,
     status: 'active',
@@ -112,7 +59,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
     description: '',
     contact_number: '',
     email: '',
-    permits: '',
     logo: null,
     banner: null,
     status: 'active',
@@ -169,7 +115,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
       editForm.reset()
       setEditLogoPreview(null)
       setEditBannerPreview(null)
-      setEditPermitsStructured(null)
     }, 300)
   }
 
@@ -251,7 +196,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
         description: agrivet.description || '',
         contact_number: agrivet.contact_number || '',
         email: agrivet.email || '',
-        permits: agrivet.permits || '',
         logo_url: agrivet.logo_url || '',
         banner_url: agrivet.banner_url || '',
         status: newStatus,
@@ -285,9 +229,7 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
   }
 
   const handleEditAgrivet = (agrivet) => {
-    const parsedPermits = parseAgrivetPermits(agrivet.permits)
     setSelectedAgrivet(agrivet)
-    setEditPermitsStructured(parsedPermits.type === 'structured' ? parsedPermits : null)
     editForm.setData({
       name: agrivet.name,
       registered_business_name: agrivet.registered_business_name || '',
@@ -295,7 +237,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
       description: agrivet.description || '',
       contact_number: agrivet.contact_number || '',
       email: agrivet.email || '',
-      permits: parsedPermits.notes,
       logo: null,
       banner: null,
       status: agrivet.status,
@@ -309,23 +250,11 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
   const handleUpdateAgrivet = (e) => {
     e.preventDefault()
     const hasNewImages = !!(editForm.data.logo || editForm.data.banner)
-    editForm.transform((data) => {
-      if (editPermitsStructured) {
-        return {
-          ...data,
-          permits: serializeAgrivetPermits(editPermitsStructured, data.permits),
-        }
-      }
-      return data
-    })
     editForm.put(`${getBaseRoute()}/${selectedAgrivet.id}`, {
       preserveScroll: true,
       forceFormData: hasNewImages,
       onSuccess: () => {
         closeEditModal()
-      },
-      onFinish: () => {
-        editForm.transform((data) => data)
       },
     })
   }
@@ -805,23 +734,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
                       </div>
                     </div>
                     <div className="row">
-                      <div className="col-md-12">
-                        <div className="form-group">
-                          <label>Necessary Permits for Operation</label>
-                          <textarea
-                            className={`form-control ${addForm.errors.permits ? 'is-invalid' : ''}`}
-                            value={addForm.data.permits}
-                            onChange={(e) => addForm.setData('permits', e.target.value)}
-                            rows="3"
-                            placeholder="List all necessary permits (e.g., Business Permit, DTI Registration, etc.)"
-                          />
-                          {addForm.errors.permits && (
-                            <div className="invalid-feedback">{addForm.errors.permits}</div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="row">
                       <div className="col-md-6">
                         <div className="form-group">
                           <label>Logo</label>
@@ -1113,112 +1025,6 @@ export default function AgrivetManagement({ auth, agrivets = [], flash }) {
                           })}
                         </div>
                       </section>
-
-                      {/* <section className={modalSectionClass}>
-                        <h5 className={modalSectionTitleClass}>Compliance</h5>
-
-                        {editPermitsStructured ? (
-                          <div className="space-y-5">
-                            <div>
-                              <p className={modalLabelClass}>Business Permit Document</p>
-                              {editPermitsStructured.permitDocumentUrl ? (
-                                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-4">
-                                  {isPermitPdf(editPermitsStructured.permitDocumentUrl) ? (
-                                    <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                      <div>
-                                        <p className="text-sm font-medium text-[#102059]">PDF document on file</p>
-                                        <p className="text-xs text-[#6B7280]">Uploaded during registration</p>
-                                      </div>
-                                      <a
-                                        href={agrivetImageUrl(editPermitsStructured.permitDocumentUrl)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="rounded-lg bg-[#102059] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#244693]"
-                                      >
-                                        View permit
-                                      </a>
-                                    </div>
-                                  ) : (
-                                    <div className="space-y-3">
-                                      <img
-                                        src={agrivetImageUrl(editPermitsStructured.permitDocumentUrl)}
-                                        alt="Business permit"
-                                        className="mx-auto max-h-56 rounded-lg border border-[#E5E7EB] object-contain"
-                                      />
-                                      <div className="text-center">
-                                        <a
-                                          href={agrivetImageUrl(editPermitsStructured.permitDocumentUrl)}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="text-xs font-semibold text-[#244693] hover:underline"
-                                        >
-                                          Open full-size permit
-                                        </a>
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <p className="text-sm text-[#9CA3AF]">No permit document uploaded.</p>
-                              )}
-                            </div>
-
-                            <div className="grid gap-5 md:grid-cols-2">
-                              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-4 py-3">
-                                <p className={modalLabelClass}>Operating Days</p>
-                                <p className="text-sm text-[#102059]">
-                                  {editPermitsStructured.operatingDays || '—'}
-                                </p>
-                              </div>
-                              <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] px-4 py-3">
-                                <p className={modalLabelClass}>Operating Hours</p>
-                                <p className="text-sm text-[#102059]">
-                                  {editPermitsStructured.operatingHours || '—'}
-                                </p>
-                                {formatHalfDaySchedule(editPermitsStructured.halfDaySchedule) && (
-                                  <p className="mt-1 text-xs text-[#65676B]">
-                                    Half-day: {formatHalfDaySchedule(editPermitsStructured.halfDaySchedule)}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <div>
-                              <label className={modalLabelClass} htmlFor="edit_permits_notes">
-                                Additional Permit Notes
-                              </label>
-                              <textarea
-                                id="edit_permits_notes"
-                                className={`${modalInputClass} min-h-[90px] resize-y ${editForm.errors.permits ? 'border-[#E20E28] ring-1 ring-[#E20E28]/20' : ''}`}
-                                value={editForm.data.permits}
-                                onChange={(e) => editForm.setData('permits', e.target.value)}
-                                rows={3}
-                                placeholder="Add notes about other permits (e.g., DTI Registration, Mayor's Permit)..."
-                              />
-                              {editForm.errors.permits && (
-                                <p className="mt-2 text-xs text-[#E20E28]">{editForm.errors.permits}</p>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            <label className={modalLabelClass} htmlFor="edit_permits">
-                              Necessary Permits for Operation
-                            </label>
-                            <textarea
-                              id="edit_permits"
-                              className={`${modalInputClass} min-h-[110px] resize-y ${editForm.errors.permits ? 'border-[#E20E28] ring-1 ring-[#E20E28]/20' : ''}`}
-                              value={editForm.data.permits}
-                              onChange={(e) => editForm.setData('permits', e.target.value)}
-                              rows={4}
-                              placeholder="List all necessary permits (e.g., Business Permit, DTI Registration, etc.)"
-                            />
-                            {editForm.errors.permits && (
-                              <p className="mt-2 text-xs text-[#E20E28]">{editForm.errors.permits}</p>
-                            )}
-                          </div>
-                        )}
-                      </section> */}
 
                       <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-5 py-4 text-sm text-[#1E3A8A]">
                         Shop addresses, operating hours, and branch management are handled separately. Open the agrivet

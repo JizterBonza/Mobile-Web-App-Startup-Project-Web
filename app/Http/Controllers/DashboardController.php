@@ -447,9 +447,6 @@ class DashboardController extends Controller
             'postal_code' => 'nullable|string|max:20',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
-            'bank_name' => 'nullable|string|max:150',
-            'account_name' => 'nullable|string|max:150',
-            'account_number' => 'nullable|string|max:50|regex:/^[0-9]+$/',
             'operating_days' => 'required|string|max:500',
             'opening_time' => 'required|string|max:10',
             'closing_time' => 'required|string|max:10',
@@ -465,9 +462,6 @@ class DashboardController extends Controller
             'postal_code' => $validated['postal_code'] ?? null,
             'latitude' => $request->filled('latitude') ? (float) $validated['latitude'] : null,
             'longitude' => $request->filled('longitude') ? (float) $validated['longitude'] : null,
-            'bank_name' => $validated['bank_name'] ?? null,
-            'account_name' => $validated['account_name'] ?? null,
-            'account_number' => $validated['account_number'] ?? null,
             'operating_days' => $validated['operating_days'],
             'operating_hours' => $validated['opening_time'].' - '.$validated['closing_time'],
         ]);
@@ -533,8 +527,6 @@ class DashboardController extends Controller
      */
     private function ownerManagerFarmPagePayload(Farm $farm): array
     {
-        $permitUrl = $farm->permit_url;
-
         return [
             'id' => $farm->id,
             'name' => $farm->name,
@@ -548,13 +540,8 @@ class DashboardController extends Controller
             'longitude' => $farm->longitude,
             'cover_url' => $farm->cover_url,
             'banner_url' => $farm->banner_url,
-            'permit_url' => $permitUrl,
-            'permit_is_pdf' => is_string($permitUrl) && str_ends_with(strtolower($permitUrl), '.pdf'),
             'operating_days' => $farm->operating_days,
             'operating_hours' => $farm->operating_hours,
-            'bank_name' => $farm->bank_name,
-            'account_name' => $farm->account_name,
-            'account_number' => $farm->account_number,
             'status' => $farm->status,
         ];
     }
@@ -817,13 +804,6 @@ class DashboardController extends Controller
             $year = (int) now()->year;
         }
 
-        $accountNumber = $shop->account_number ?? '';
-        $maskedAccount = $accountNumber !== ''
-            ? substr($accountNumber, 0, max(0, strlen($accountNumber) - 4)).'****'
-            : '—';
-
-        $payoutMethod = $shop->bank_name ?: 'GCash';
-
         $incomeRows = DB::table('order_items')
             ->where('shop_id', $shop->id)
             ->where('item_status', $this->deliveredItemStatusId())
@@ -839,13 +819,11 @@ class DashboardController extends Controller
             ->orderByDesc('income_date')
             ->get();
 
-        $incomes = $incomeRows->map(function ($row, $index) use ($payoutMethod, $maskedAccount) {
+        $incomes = $incomeRows->map(function ($row, $index) {
             return [
                 'id' => $index + 1,
                 'transferred_at' => $row->transferred_at,
                 'amount' => (float) $row->amount,
-                'method' => 'Transfer to '.$payoutMethod,
-                'account_number' => $maskedAccount,
                 'item_count' => (int) $row->item_count,
             ];
         })->values()->toArray();
@@ -862,8 +840,6 @@ class DashboardController extends Controller
                 'id' => $shop->id,
                 'shop_name' => $shop->shop_name,
                 'shop_address' => $fullAddress,
-                'bank_name' => $shop->bank_name,
-                'account_number' => $maskedAccount,
             ],
             'incomes' => $incomes,
             'filters' => [
@@ -903,14 +879,6 @@ class DashboardController extends Controller
         abort_unless($agrivet, 404);
 
         return app(AgrivetController::class)->updateShopCoverPhoto($request, $agrivet->id, $shopId);
-    }
-
-    public function ownerManagerUpdateShopPermitPhoto(Request $request, $shopId)
-    {
-        $agrivet = auth()->user()->managedAgrivet;
-        abort_unless($agrivet, 404);
-
-        return app(AgrivetController::class)->updateShopPermitPhoto($request, $agrivet->id, $shopId);
     }
 
     public function ownerManagerReassignVendor(Request $request, $shopId, $vendorId)

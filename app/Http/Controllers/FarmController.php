@@ -9,7 +9,6 @@ use App\Models\UserCredential;
 use App\Models\UserDetail;
 use App\Models\Zone;
 use App\Services\UserWelcomeEmailService;
-use App\Support\PublicStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -40,7 +39,6 @@ class FarmController extends Controller
                     'description' => $farm->description,
                     'contact_number' => $farm->contact_number,
                     'email' => $farm->email,
-                    'permits' => $farm->permits,
                     'logo_url' => $farm->logo_url,
                     'banner_url' => $farm->banner_url,
                     'address' => $farm->address,
@@ -50,7 +48,6 @@ class FarmController extends Controller
                     'latitude' => $farm->latitude,
                     'longitude' => $farm->longitude,
                     'cover_url' => $farm->cover_url,
-                    'permit_url' => $farm->permit_url,
                     'operating_days' => $farm->operating_days,
                     'operating_hours' => $farm->operating_hours,
                     'status' => $farm->status,
@@ -90,7 +87,6 @@ class FarmController extends Controller
                 'email' => $farm->email,
                 'operating_days' => $farm->operating_days,
                 'operating_hours' => $farm->operating_hours,
-                'permits' => $this->readablePermits($farm->permits),
                 'status' => $farm->status,
                 'created_at' => $farm->created_at?->format('Y-m-d H:i:s'),
                 'users' => $this->mapConnectedUsers($users),
@@ -142,7 +138,6 @@ class FarmController extends Controller
             'farm_lat' => 'nullable|numeric',
             'farm_long' => 'nullable|numeric',
             'cover_image' => 'required|file|mimes:jpeg,jpg,png,webp|max:10240',
-            'permit_image' => 'required|file|mimes:jpeg,jpg,png,webp,pdf|max:10240',
         ]);
 
         $ownerManager = null;
@@ -151,7 +146,6 @@ class FarmController extends Controller
         try {
             DB::transaction(function () use ($request, $validated, &$ownerManager, &$ownerUsername) {
                 $coverPath = $request->file('cover_image')->store('farms/covers', 'public');
-                $permitPath = $request->file('permit_image')->store('farms/permits', 'public');
 
                 $logoUrl = $request->hasFile('logo')
                     ? $this->storeFarmImage($request->file('logo'), 'logos')
@@ -167,15 +161,6 @@ class FarmController extends Controller
                 ]);
                 $ownerName = implode(' ', $ownerParts);
 
-                $daysLabel = $validated['operating_days'];
-                $hoursLabel = $validated['opening_time'].' - '.$validated['closing_time'];
-
-                $permitsPayload = json_encode([
-                    'permit_document_url' => PublicStorage::url($permitPath),
-                    'operating_days' => $daysLabel,
-                    'operating_hours' => $hoursLabel,
-                ]);
-
                 $lat = $request->filled('farm_lat') ? (float) $request->farm_lat : null;
                 $lng = $request->filled('farm_long') ? (float) $request->farm_long : null;
 
@@ -186,7 +171,6 @@ class FarmController extends Controller
                     'description' => $validated['description'] ?? null,
                     'contact_number' => $validated['phone_number'],
                     'email' => $validated['email'],
-                    'permits' => $permitsPayload,
                     'logo_url' => $logoUrl,
                     'banner_url' => $bannerUrl,
                     'address' => $this->farmAddress($validated['street'], $validated['barangay']),
@@ -196,9 +180,8 @@ class FarmController extends Controller
                     'latitude' => $lat,
                     'longitude' => $lng,
                     'cover_url' => $coverPath,
-                    'permit_url' => $permitPath,
-                    'operating_days' => $daysLabel,
-                    'operating_hours' => $hoursLabel,
+                    'operating_days' => $validated['operating_days'],
+                    'operating_hours' => $validated['opening_time'].' - '.$validated['closing_time'],
                     'status' => 'active',
                 ]);
 
@@ -300,7 +283,6 @@ class FarmController extends Controller
             'description' => 'nullable|string',
             'contact_number' => 'nullable|string|max:30',
             'email' => 'nullable|string|email|max:255',
-            'permits' => 'nullable|string',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:10240',
             'logo_url' => 'nullable|string|max:255',
@@ -322,7 +304,6 @@ class FarmController extends Controller
                 'description' => $request->description ?? null,
                 'contact_number' => $request->filled('contact_number') ? $request->contact_number : null,
                 'email' => $request->filled('email') ? $request->email : null,
-                'permits' => $request->has('permits') ? $request->permits : $farm->permits,
                 'address' => $request->has('address') ? $request->address : $farm->address,
                 'city' => $request->has('city') ? $request->city : $farm->city,
                 'province' => $request->has('province') ? $request->province : $farm->province,
@@ -443,33 +424,5 @@ class FarmController extends Controller
                 ];
             })
             ->values();
-    }
-
-    private function readablePermits(?string $permits): ?string
-    {
-        if ($permits === null || trim($permits) === '') {
-            return null;
-        }
-
-        $trimmed = trim($permits);
-        if (! str_starts_with($trimmed, '{')) {
-            return $permits;
-        }
-
-        $parsed = json_decode($trimmed, true);
-        if (! is_array($parsed)) {
-            return $permits;
-        }
-
-        $notes = trim((string) ($parsed['notes'] ?? ''));
-        if ($notes !== '') {
-            return $notes;
-        }
-
-        if (! empty($parsed['permit_document_url'])) {
-            return 'Permit on file';
-        }
-
-        return null;
     }
 }

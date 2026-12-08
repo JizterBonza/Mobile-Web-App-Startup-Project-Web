@@ -195,10 +195,6 @@ function formatShopAddress(street, barangay) {
   return [street, barangay].filter((part) => part?.trim()).join(', ')
 }
 
-function shopPermitUrl(permitUrl) {
-  return storageUrl(permitUrl)
-}
-
 function InsightTrendBadge({ trend }) {
   if (trend == null || trend === '') return null
   return (
@@ -578,7 +574,7 @@ export default function AgrivetStoreInformation({
       operatingHours: shop.operating_hours || '—',
       halfDay: formatHalfDaySchedule(shop.half_day_schedule),
       contactNumber: shop.contact_number || '',
-      coverPhoto: shopPermitUrl(shop.logo_url),
+      coverPhoto: storageUrl(shop.logo_url),
       profilePhoto: storageUrl(agrivet?.logo_url),
     }
   }, [shop, agrivet, agrivetInactive])
@@ -687,9 +683,6 @@ export default function AgrivetStoreInformation({
         halfDay: '',
         halfDayOpening: '',
         halfDayClosing: '',
-        bankName: '',
-        accountName: '',
-        accountNumber: '',
         contactNumber: '',
         shopLat: '',
         shopLong: '',
@@ -704,9 +697,6 @@ export default function AgrivetStoreInformation({
       province: shop.shop_province || '',
       zipCode: shop.shop_postal_code || '',
       ...scheduleFieldsFromShop(shop),
-      bankName: shop.bank_name || '',
-      accountName: shop.account_name || '',
-      accountNumber: shop.account_number || '',
       contactNumber: shop.contact_number || '',
       shopLat: shop.shop_lat != null && shop.shop_lat !== '' ? String(shop.shop_lat) : '',
       shopLong: shop.shop_long != null && shop.shop_long !== '' ? String(shop.shop_long) : '',
@@ -815,9 +805,6 @@ export default function AgrivetStoreInformation({
         province: shop.shop_province || '',
         zipCode: shop.shop_postal_code || '',
         ...scheduleFieldsFromShop(shop),
-        bankName: shop.bank_name || '',
-        accountName: shop.account_name || '',
-        accountNumber: shop.account_number || '',
         contactNumber: shop.contact_number || '',
         shopLat: shop.shop_lat != null && shop.shop_lat !== '' ? String(shop.shop_lat) : '',
         shopLong: shop.shop_long != null && shop.shop_long !== '' ? String(shop.shop_long) : '',
@@ -2368,7 +2355,7 @@ export default function AgrivetStoreInformation({
                               <p className="font-semibold mb-1">Available for Payout</p>
                               <p>
                                 Current shop wallet balance from completed sales, minus previous payouts.
-                                This is the amount waiting to be transferred to the shop bank account.
+                                This is the amount awaiting payout.
                               </p>
                               <div className="absolute left-4 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#102059]" />
                             </div>
