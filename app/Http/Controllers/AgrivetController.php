@@ -911,6 +911,7 @@ class AgrivetController extends Controller
                     'discount_type' => $item->discount_type,
                     'discount_expires_at' => $item->discount_expires_at,
                     'item_quantity' => $item->item_quantity,
+                    'reorder_level' => $item->reorder_level ?? 5,
                     'weight' => $item->weight,
                     'metric' => $item->metric,
                     'is_bundle' => (bool) ($item->is_bundle ?? false),
@@ -1011,7 +1012,7 @@ class AgrivetController extends Controller
             'product_catalog_id' => 'required|exists:product_catalog,id',
             'item_price' => 'required|numeric|min:0',
             'item_quantity' => 'required|integer|min:0',
-            'reorder_level' => 'nullable|integer|min:0',
+            'reorder_level' => 'nullable|integer|min:0|max:2147483647',
         ]);
 
         $catalog = ProductCatalog::approved()->findOrFail($validated['product_catalog_id']);
@@ -1047,6 +1048,7 @@ class AgrivetController extends Controller
             'item_description' => $catalog->description,
             'item_price' => $validated['item_price'],
             'item_quantity' => $validated['item_quantity'],
+            'reorder_level' => $validated['reorder_level'] ?? 5,
             'weight' => $catalog->weight,
             'metric' => $catalog->unit,
             'category' => $catalog->category_id,
@@ -1071,7 +1073,7 @@ class AgrivetController extends Controller
     }
 
     /**
-     * Update a shop listing (price, stock, status).
+     * Update a shop listing.
      */
     public function updateShopListing(Request $request, $id, $shopId, $itemId)
     {
@@ -1091,6 +1093,8 @@ class AgrivetController extends Controller
         $validated = $request->validate([
             'item_price' => 'sometimes|numeric|min:0',
             'item_quantity' => 'sometimes|integer|min:0',
+            'reorder_level' => 'sometimes|integer|min:0|max:2147483647',
+            'inline_edit' => 'sometimes|boolean',
             'item_status' => 'sometimes|string|in:active,inactive',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'discount_type' => 'nullable|string|in:manual,timed',
@@ -1111,6 +1115,9 @@ class AgrivetController extends Controller
                     ->with('error', $this->catalogRestockBlockedMessage());
             }
             $update['item_quantity'] = $validated['item_quantity'];
+        }
+        if (array_key_exists('reorder_level', $validated)) {
+            $update['reorder_level'] = $validated['reorder_level'];
         }
         if (array_key_exists('item_status', $validated)) {
             $update['item_status'] = $validated['item_status'];
@@ -1147,8 +1154,11 @@ class AgrivetController extends Controller
 
         DB::table('items')->where('id', $itemId)->update($update);
 
-        return redirect()->back()
-            ->with('success', 'Listing updated successfully.');
+        $response = redirect()->back();
+
+        return $request->boolean('inline_edit')
+            ? $response
+            : $response->with('success', 'Listing updated successfully.');
     }
 
     /**
@@ -1163,7 +1173,7 @@ class AgrivetController extends Controller
             'bundle_name' => 'required|string|max:150',
             'item_price' => 'required|numeric|min:0',
             'item_quantity' => 'required|integer|min:0',
-            'reorder_level' => 'nullable|integer|min:0',
+            'reorder_level' => 'nullable|integer|min:0|max:2147483647',
             'description' => 'nullable|string|max:2000',
             'product_catalog_ids' => 'required|array|min:1',
             'product_catalog_ids.*' => 'integer|exists:product_catalog,id',
@@ -1222,6 +1232,7 @@ class AgrivetController extends Controller
             'item_description' => $description,
             'item_price' => $validated['item_price'],
             'item_quantity' => $validated['item_quantity'],
+            'reorder_level' => $validated['reorder_level'] ?? 5,
             'weight' => $bundleWeight,
             'metric' => $bundleMetric,
             'is_bundle' => true,
