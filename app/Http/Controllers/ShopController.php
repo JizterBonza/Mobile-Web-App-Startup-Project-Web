@@ -492,13 +492,21 @@ class ShopController extends Controller
             ], 422);
         }
 
-        $userLat = (float) $request->lat;
-        $userLong = (float) $request->long;
-        $limit = (int) $request->input('limit', 20);
-        $radiusKm = $request->filled('radius_km') ? (float) $request->radius_km : null;
+        $input = $validator->validated();
+        $userLat = (float) $input['lat'];
+        $userLong = (float) $input['long'];
+        $limit = (int) ($input['limit'] ?? 20);
+        $radiusKm = isset($input['radius_km']) ? (float) $input['radius_km'] : null;
         $zoneIds = $coverage->zoneIdsContainingPoint($userLat, $userLong);
 
         $shops = $zoneIds === [] ? collect() : Shop::query()
+            ->select([
+                'id', 'agrivet_id', 'zone_id', 'shop_name', 'shop_description',
+                'shop_address', 'shop_city', 'shop_postal_code', 'shop_province',
+                'shop_lat', 'shop_long', 'contact_number', 'average_rating', 'total_reviews',
+                'shop_status', 'logo_url', 'operating_days', 'operating_hours', 'half_day_schedule',
+                'created_at', 'updated_at',
+            ])
             ->with(['agrivet' => function ($query) {
                 $query->select('id', 'logo_url', 'status');
             }])
