@@ -45,7 +45,6 @@ class AgrivetController extends Controller
                     'description' => $agrivet->description,
                     'contact_number' => $agrivet->contact_number,
                     'email' => $agrivet->email,
-                    'permits' => $agrivet->permits,
                     'logo_url' => $agrivet->logo_url,
                     'banner_url' => $agrivet->banner_url,
                     'status' => $agrivet->status,
@@ -102,7 +101,6 @@ class AgrivetController extends Controller
                 'contact_number' => $agrivet->contact_number,
                 'email' => $agrivet->email,
                 'service_area' => $serviceArea !== '' ? $serviceArea : null,
-                'permits' => $this->readablePermits($agrivet->permits),
                 'status' => $agrivet->status,
                 'created_at' => $agrivet->created_at?->format('Y-m-d H:i:s'),
                 'users' => $this->mapConnectedUsers($users, ! $agrivet->isActive()),
@@ -192,12 +190,6 @@ class AgrivetController extends Controller
                 ]);
                 $ownerName = implode(' ', $ownerParts);
 
-                $permitsPayload = json_encode([
-                    'operating_days' => $validated['operating_days'],
-                    'operating_hours' => $validated['opening_time'].' - '.$validated['closing_time'],
-                    'half_day_schedule' => $halfDaySchedule,
-                ]);
-
                 $lat = $request->filled('shop_lat') ? (float) $request->shop_lat : null;
                 $lng = $request->filled('shop_long') ? (float) $request->shop_long : null;
 
@@ -208,7 +200,6 @@ class AgrivetController extends Controller
                     'description' => $validated['description'] ?? null,
                     'contact_number' => $validated['phone_number'],
                     'email' => $validated['email'],
-                    'permits' => $permitsPayload,
                     'logo_url' => $logoUrl,
                     'banner_url' => $bannerUrl,
                     'status' => 'active',
@@ -246,7 +237,6 @@ class AgrivetController extends Controller
                     'total_reviews' => 0,
                     'shop_status' => 'active',
                     'logo_url' => $storePath,
-                    'permit_url' => null,
                     'operating_days' => $daysLabel,
                     'operating_hours' => $hoursLabel,
                     'half_day_schedule' => $halfDaySchedule,
@@ -341,7 +331,6 @@ class AgrivetController extends Controller
             'description' => 'nullable|string',
             'contact_number' => 'nullable|string|max:20',
             'email' => 'nullable|string|email|max:255',
-            'permits' => 'nullable|string',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:10240',
             'status' => 'nullable|string|in:active,inactive',
@@ -362,7 +351,6 @@ class AgrivetController extends Controller
                 'description' => $request->description ?? null,
                 'contact_number' => $request->contact_number ?? null,
                 'email' => $request->email ?? null,
-                'permits' => $request->permits ?? null,
                 'logo_url' => $logoUrl,
                 'banner_url' => $bannerUrl,
                 'status' => $request->status ?? 'active',
@@ -400,7 +388,6 @@ class AgrivetController extends Controller
             'description' => 'nullable|string',
             'contact_number' => 'nullable|string|max:20',
             'email' => 'nullable|string|email|max:255',
-            'permits' => 'nullable|string',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
             'banner' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:10240',
             'logo_url' => 'nullable|string|max:255',
@@ -416,7 +403,6 @@ class AgrivetController extends Controller
                 'description' => $request->description ?? null,
                 'contact_number' => $request->contact_number ?? null,
                 'email' => $request->email ?? null,
-                'permits' => $request->permits ?? null,
                 'status' => $request->status ?? $agrivet->status,
             ];
 
@@ -511,9 +497,6 @@ class AgrivetController extends Controller
                 'operating_days' => $shop->operating_days,
                 'operating_hours' => $shop->operating_hours,
                 'half_day_schedule' => $shop->half_day_schedule,
-                'bank_name' => $shop->bank_name,
-                'account_name' => $shop->account_name,
-                'account_number' => $shop->account_number,
                 'logo_url' => $shop->logo_url,
                 'vendors_count' => $shop->vendors()->count(),
                 'created_at' => $shop->created_at->format('Y-m-d H:i:s'),
@@ -545,8 +528,6 @@ class AgrivetController extends Controller
             abort(403);
         }
 
-        $collectsPermitAndBank = $currentUser->user_type === 'owner_manager';
-
         $validated = $request->validate([
             'shop_name' => 'required|string|max:150',
             'street' => 'required|string|max:255',
@@ -562,10 +543,6 @@ class AgrivetController extends Controller
             'shop_status' => 'nullable|string|in:active,inactive',
             'zone_id' => 'nullable|exists:zones,id',
             'store_image' => 'required|file|mimes:jpeg,jpg,png,webp|max:10240',
-            'permit_image' => ($collectsPermitAndBank ? 'required' : 'nullable').'|file|mimes:jpeg,jpg,png,webp,pdf|max:10240',
-            'bank_name' => 'nullable|string|max:150',
-            'account_name' => 'nullable|string|max:150',
-            'account_number' => 'nullable|string|max:50|regex:/^[0-9]+$/',
         ] + StoreSchedule::rules());
 
         $halfDaySchedule = StoreSchedule::encode($validated, $validated['operating_days']);
@@ -581,9 +558,6 @@ class AgrivetController extends Controller
 
         try {
             $storePath = $request->file('store_image')->store('shops/covers', 'public');
-            $permitPath = $collectsPermitAndBank && $request->hasFile('permit_image')
-                ? $request->file('permit_image')->store('shops/permits', 'public')
-                : null;
             $operatingHours = $validated['opening_time'].' - '.$validated['closing_time'];
 
             $shop = Shop::create([
@@ -602,13 +576,9 @@ class AgrivetController extends Controller
                 'total_reviews' => 0,
                 'shop_status' => $validated['shop_status'] ?? 'active',
                 'logo_url' => $storePath,
-                'permit_url' => $permitPath,
                 'operating_days' => $validated['operating_days'],
                 'operating_hours' => $operatingHours,
                 'half_day_schedule' => $halfDaySchedule,
-                'bank_name' => $collectsPermitAndBank ? ($validated['bank_name'] ?? null) : null,
-                'account_name' => $collectsPermitAndBank ? ($validated['account_name'] ?? null) : null,
-                'account_number' => $collectsPermitAndBank ? ($validated['account_number'] ?? null) : null,
             ]);
 
             ActivityLog::log('created', "Shop created: {$shop->shop_name} (Agrivet: {$agrivet->name})", $shop, null, $shop->toArray());
@@ -654,9 +624,6 @@ class AgrivetController extends Controller
             'zone_id' => 'nullable|exists:zones,id',
             'operating_days' => 'nullable|string|max:255',
             'operating_hours' => 'nullable|string|max:100',
-            'bank_name' => 'nullable|string|max:150',
-            'account_name' => 'nullable|string|max:150',
-            'account_number' => 'nullable|string|max:50|regex:/^[0-9]+$/',
         ] + StoreSchedule::rules());
 
         $updatesHalfDay = $request->exists('half_day')
@@ -695,9 +662,6 @@ class AgrivetController extends Controller
                 'contact_number',
                 'operating_days',
                 'operating_hours',
-                'bank_name',
-                'account_name',
-                'account_number',
             ];
 
             foreach ($optionalFields as $field) {
@@ -748,27 +712,6 @@ class AgrivetController extends Controller
 
         return $this->redirectToStoreInformation($id, $shopId)
             ->with('success', 'Cover photo updated successfully.');
-    }
-
-    /**
-     * Update shop business permit document.
-     */
-    public function updateShopPermitPhoto(Request $request, $id, $shopId)
-    {
-        $agrivet = Agrivet::findOrFail($id);
-        $shop = Shop::where('agrivet_id', $agrivet->id)->findOrFail($shopId);
-
-        $request->validate([
-            'permit_image' => 'required|file|mimes:jpeg,jpg,png,webp,pdf|max:10240',
-        ]);
-
-        $path = $request->file('permit_image')->store('shops/permits', 'public');
-        $shop->update(['permit_url' => $path]);
-
-        ActivityLog::log('updated', "Shop business permit updated: {$shop->shop_name}", $shop);
-
-        return $this->redirectToStoreInformation($id, $shopId)
-            ->with('success', 'Business permit updated successfully.');
     }
 
     /**
@@ -968,6 +911,7 @@ class AgrivetController extends Controller
                     'discount_type' => $item->discount_type,
                     'discount_expires_at' => $item->discount_expires_at,
                     'item_quantity' => $item->item_quantity,
+                    'reorder_level' => $item->reorder_level ?? 5,
                     'weight' => $item->weight,
                     'metric' => $item->metric,
                     'is_bundle' => (bool) ($item->is_bundle ?? false),
@@ -1034,13 +978,9 @@ class AgrivetController extends Controller
                 'total_reviews' => $shop->total_reviews,
                 'shop_status' => $shop->shop_status,
                 'logo_url' => $shop->logo_url,
-                'permit_url' => $shop->permit_url,
                 'operating_days' => $shop->operating_days,
                 'operating_hours' => $shop->operating_hours,
                 'half_day_schedule' => $shop->half_day_schedule,
-                'bank_name' => $shop->bank_name,
-                'account_name' => $shop->account_name,
-                'account_number' => $shop->account_number,
                 'wallet_balance' => (float) ($shop->wallet_balance ?? 0),
                 'created_at' => $shop->created_at->format('Y-m-d H:i:s'),
             ],
@@ -1072,7 +1012,7 @@ class AgrivetController extends Controller
             'product_catalog_id' => 'required|exists:product_catalog,id',
             'item_price' => 'required|numeric|min:0',
             'item_quantity' => 'required|integer|min:0',
-            'reorder_level' => 'nullable|integer|min:0',
+            'reorder_level' => 'nullable|integer|min:0|max:2147483647',
         ]);
 
         $catalog = ProductCatalog::approved()->findOrFail($validated['product_catalog_id']);
@@ -1108,6 +1048,7 @@ class AgrivetController extends Controller
             'item_description' => $catalog->description,
             'item_price' => $validated['item_price'],
             'item_quantity' => $validated['item_quantity'],
+            'reorder_level' => $validated['reorder_level'] ?? 5,
             'weight' => $catalog->weight,
             'metric' => $catalog->unit,
             'category' => $catalog->category_id,
@@ -1132,7 +1073,7 @@ class AgrivetController extends Controller
     }
 
     /**
-     * Update a shop listing (price, stock, status).
+     * Update a shop listing.
      */
     public function updateShopListing(Request $request, $id, $shopId, $itemId)
     {
@@ -1152,6 +1093,8 @@ class AgrivetController extends Controller
         $validated = $request->validate([
             'item_price' => 'sometimes|numeric|min:0',
             'item_quantity' => 'sometimes|integer|min:0',
+            'reorder_level' => 'sometimes|integer|min:0|max:2147483647',
+            'inline_edit' => 'sometimes|boolean',
             'item_status' => 'sometimes|string|in:active,inactive',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'discount_type' => 'nullable|string|in:manual,timed',
@@ -1172,6 +1115,9 @@ class AgrivetController extends Controller
                     ->with('error', $this->catalogRestockBlockedMessage());
             }
             $update['item_quantity'] = $validated['item_quantity'];
+        }
+        if (array_key_exists('reorder_level', $validated)) {
+            $update['reorder_level'] = $validated['reorder_level'];
         }
         if (array_key_exists('item_status', $validated)) {
             $update['item_status'] = $validated['item_status'];
@@ -1208,8 +1154,11 @@ class AgrivetController extends Controller
 
         DB::table('items')->where('id', $itemId)->update($update);
 
-        return redirect()->back()
-            ->with('success', 'Listing updated successfully.');
+        $response = redirect()->back();
+
+        return $request->boolean('inline_edit')
+            ? $response
+            : $response->with('success', 'Listing updated successfully.');
     }
 
     /**
@@ -1224,7 +1173,7 @@ class AgrivetController extends Controller
             'bundle_name' => 'required|string|max:150',
             'item_price' => 'required|numeric|min:0',
             'item_quantity' => 'required|integer|min:0',
-            'reorder_level' => 'nullable|integer|min:0',
+            'reorder_level' => 'nullable|integer|min:0|max:2147483647',
             'description' => 'nullable|string|max:2000',
             'product_catalog_ids' => 'required|array|min:1',
             'product_catalog_ids.*' => 'integer|exists:product_catalog,id',
@@ -1283,6 +1232,7 @@ class AgrivetController extends Controller
             'item_description' => $description,
             'item_price' => $validated['item_price'],
             'item_quantity' => $validated['item_quantity'],
+            'reorder_level' => $validated['reorder_level'] ?? 5,
             'weight' => $bundleWeight,
             'metric' => $bundleMetric,
             'is_bundle' => true,
@@ -2026,33 +1976,5 @@ class AgrivetController extends Controller
                 ];
             })
             ->values();
-    }
-
-    private function readablePermits(?string $permits): ?string
-    {
-        if ($permits === null || trim($permits) === '') {
-            return null;
-        }
-
-        $trimmed = trim($permits);
-        if (! str_starts_with($trimmed, '{')) {
-            return $permits;
-        }
-
-        $parsed = json_decode($trimmed, true);
-        if (! is_array($parsed)) {
-            return $permits;
-        }
-
-        $notes = trim((string) ($parsed['notes'] ?? ''));
-        if ($notes !== '') {
-            return $notes;
-        }
-
-        if (! empty($parsed['permit_document_url'])) {
-            return 'Permit on file';
-        }
-
-        return null;
     }
 }

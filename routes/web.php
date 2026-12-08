@@ -259,7 +259,6 @@ Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])->prefix('d
     Route::post('/{id}/shops/{shopId}/reactivate', [AgrivetController::class, 'reactivateShop'])->name('shops.reactivate');
     Route::get('/{id}/shops/{shopId}/store-information', [AgrivetController::class, 'showStoreInformation'])->name('shops.store-information');
     Route::post('/{id}/shops/{shopId}/cover-photo', [AgrivetController::class, 'updateShopCoverPhoto'])->name('shops.cover-photo');
-    Route::post('/{id}/shops/{shopId}/permit-photo', [AgrivetController::class, 'updateShopPermitPhoto'])->name('shops.permit-photo');
 
     // Shop Vendors Routes
     Route::get('/{id}/shops/{shopId}/vendors', [AgrivetController::class, 'showVendors'])->name('shops.vendors.index');
@@ -468,7 +467,6 @@ Route::middleware(['auth', 'session.valid', 'user.type:owner_manager'])->prefix(
     Route::delete('/stores/{shopId}', [DashboardController::class, 'ownerManagerRemoveShop'])->name('stores.destroy');
     Route::post('/stores/{shopId}/reactivate', [DashboardController::class, 'ownerManagerReactivateShop'])->name('stores.reactivate');
     Route::post('/stores/{shopId}/cover-photo', [DashboardController::class, 'ownerManagerUpdateShopCoverPhoto'])->name('stores.cover-photo');
-    Route::post('/stores/{shopId}/permit-photo', [DashboardController::class, 'ownerManagerUpdateShopPermitPhoto'])->name('stores.permit-photo');
     Route::post('/stores/{shopId}/listings', [DashboardController::class, 'ownerManagerStoreShopListing'])->name('stores.listings.store');
     Route::put('/stores/{shopId}/listings/{itemId}', [DashboardController::class, 'ownerManagerUpdateShopListing'])->name('stores.listings.update');
     Route::post('/stores/{shopId}/bundles', [DashboardController::class, 'ownerManagerStoreShopBundle'])->name('stores.bundles.store');
@@ -590,7 +588,6 @@ Route::middleware(['auth', 'session.valid', 'user.type:admin'])->prefix('dashboa
     Route::post('/{id}/shops/{shopId}/reactivate', [AgrivetController::class, 'reactivateShop'])->name('shops.reactivate');
     Route::get('/{id}/shops/{shopId}/store-information', [AgrivetController::class, 'showStoreInformation'])->name('shops.store-information');
     Route::post('/{id}/shops/{shopId}/cover-photo', [AgrivetController::class, 'updateShopCoverPhoto'])->name('shops.cover-photo');
-    Route::post('/{id}/shops/{shopId}/permit-photo', [AgrivetController::class, 'updateShopPermitPhoto'])->name('shops.permit-photo');
 
     // Shop Vendors Routes
     Route::get('/{id}/shops/{shopId}/vendors', [AgrivetController::class, 'showVendors'])->name('shops.vendors.index');

@@ -58,6 +58,10 @@ class PayoutController extends Controller
         return response()->json([
             'success' => true,
             'data' => $result['ready'],
+            'pending' => array_map(static fn (array $payout): array => [
+                ...$payout,
+                'error' => 'Valid bank details are required for automated payout. This payout is pending manual settlement.',
+            ], $result['pending']),
             'skipped' => $result['skipped'],
             'count' => count($result['ready']),
         ]);

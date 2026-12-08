@@ -45,6 +45,7 @@ docs/mobile-farm-api.md
 /tests/Feature/*
 !/tests/Feature/ReverbIntegrationTest.php
 !/tests/Feature/MobileMaintenanceTest.php
+!/tests/Feature/NearbyShopsTest.php
 !/tests/Concerns/
 /tests/Concerns/*
 !/tests/Concerns/InstallsPaymentSecuritySchema.php
@@ -52,6 +53,7 @@ docs/mobile-farm-api.md
 !/docs/
 /docs/*
 !/docs/reverb-integration.md
+!/docs/MOBILE_NEARBY_STORES.md
 
 # Local verification output, never deployment assets.
 /storage/framework/reverb-build/

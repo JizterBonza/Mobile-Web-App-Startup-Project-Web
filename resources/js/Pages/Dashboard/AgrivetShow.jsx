@@ -94,7 +94,6 @@ export default function AgrivetShow({ auth, agrivet }) {
                     <Detail label="Contact number" value={agrivet?.contact_number} />
                     <Detail label="Email" value={agrivet?.email} />
                     <Detail label="Service area" value={agrivet?.service_area} />
-                    <Detail label="Business permits" value={agrivet?.permits} />
                 </div>
             </div>
 

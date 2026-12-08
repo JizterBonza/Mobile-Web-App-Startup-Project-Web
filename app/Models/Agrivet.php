@@ -55,6 +55,8 @@ class Agrivet extends Model
         });
     }
 
+    protected $hidden = ['permits'];
+
     protected $fillable = [
         'name',
         'registered_business_name',

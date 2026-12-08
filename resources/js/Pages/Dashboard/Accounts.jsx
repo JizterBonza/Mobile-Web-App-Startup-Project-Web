@@ -963,17 +963,17 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
                                                 </div>
 
                                                 <div className="flex items-center justify-end gap-1 sm:justify-end">
-                                                    {/* <button
+                                                    <button
                                                         type="button"
                                                         onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            handleEditUser(user)
+                                                            e.stopPropagation();
+                                                            handleEditUser(user);
                                                         }}
                                                         className="rounded-lg p-1.5 text-[#244693] transition-colors hover:bg-[#F3F4F6]"
-                                                        title="Edit account"
+                                                        aria-label="Edit user" title="Edit user"
                                                     >
-                                                        <Pencil className="h-5 w-5" />
-                                                    </button> */}
+                                                        <Pencil className="h-5 w-5" aria-hidden="true" />
+                                                    </button>
                                                     {(user.status ===
                                                         "active" ||
                                                         user.status_locked) && (

@@ -13,7 +13,7 @@ export default function Dashboard({ auth }) {
                     className="mb-6 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4 text-sm text-[#1E3A5F]"
                 >
                     <p className="font-semibold text-[#102059]">Session information</p>
-                    <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                         <div>
                             <dt className="text-xs font-bold uppercase tracking-wide text-[#6B7280]">
                                 Login time
@@ -26,14 +26,6 @@ export default function Dashboard({ auth }) {
                             </dt>
                             <dd className="mt-1 font-medium">
                                 {new Date(sessionInfo.last_activity).toLocaleString()}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs font-bold uppercase tracking-wide text-[#6B7280]">
-                                Session timeout
-                            </dt>
-                            <dd className="mt-1 font-medium">
-                                {new Date(sessionInfo.session_timeout).toLocaleString()}
                             </dd>
                         </div>
                     </dl>

@@ -5,9 +5,12 @@ import {
   ArrowLeft,
   CheckCircle,
   Clock,
+  Download,
   Filter,
   Heart,
   Info,
+  LayoutGrid,
+  List,
   MapPin,
   Package,
   Pencil,
@@ -193,10 +196,6 @@ function parseShopAddress(shopAddress) {
 
 function formatShopAddress(street, barangay) {
   return [street, barangay].filter((part) => part?.trim()).join(', ')
-}
-
-function shopPermitUrl(permitUrl) {
-  return storageUrl(permitUrl)
 }
 
 function InsightTrendBadge({ trend }) {
@@ -409,6 +408,235 @@ function ProductListingCard({ listing, canManage, onOpen, onToggleStatus }) {
   )
 }
 
+const LISTING_STATUS_STYLES = {
+  Active: 'bg-[#DCFCE7] text-[#166534]',
+  Low: 'bg-[#FEE2E2] text-[#991B1B]',
+  Out: 'bg-[#FEE2E2] text-[#991B1B]',
+  Inactive: 'bg-[#F3F4F6] text-[#4B5563]',
+}
+
+const LISTING_EDIT_FIELDS = [
+  { name: 'item_price', label: 'Price', step: '0.01', max: 99999999.99 },
+  { name: 'item_quantity', label: 'Stock', step: '1', max: 2147483647 },
+  { name: 'reorder_level', label: 'Reorder level', step: '1', max: 2147483647 },
+]
+
+function ProductListingTable({ listings, pageSize, canManage, onOpen, onSave, onToggleStatus }) {
+  const [requestedPage, setRequestedPage] = useState(1)
+  const [draft, setDraft] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const startEditing = (listing) => {
+    setMessage('')
+    setDraft({
+      id: listing.id,
+      item_price: listing.price.toFixed(2),
+      item_quantity: String(listing.stock),
+      reorder_level: String(listing.reorderLevel),
+    })
+  }
+
+  const save = (event, listing) => {
+    event.preventDefault()
+    if (saving) return
+
+    const changes = Object.fromEntries(
+      LISTING_EDIT_FIELDS.map(({ name }) => [name, draft[name]]),
+    )
+    setMessage('')
+    setSaving(true)
+    onSave(listing.id, { ...changes, inline_edit: true }, () => {
+      setDraft(null)
+      setMessage(`${listing.productName} saved.`)
+    }, {
+      onError: (errors) => setMessage(Object.values(errors).flat().join(' ')),
+      onFinish: () => setSaving(false),
+    })
+  }
+
+  const goToPage = (nextPage) => {
+    setDraft(null)
+    setMessage('')
+    setRequestedPage(nextPage)
+  }
+
+  const pageCount = Math.ceil(listings.length / pageSize)
+  const page = Math.min(requestedPage, pageCount)
+  const start = (page - 1) * pageSize
+  const end = Math.min(start + pageSize, listings.length)
+
+  return (
+    <>
+      <div
+        className="overflow-x-auto rounded-lg border border-[#E5E7EB]"
+        tabIndex={0}
+        role="region"
+        aria-label="Product listing table"
+      >
+        <table className="w-full min-w-[760px] text-left text-sm text-[#102059]">
+          <thead className="bg-[#F3F4F6] text-xs text-[#4B5563]">
+            <tr>
+              {['No.', 'Product image', 'Product name', 'Price', 'Stock', 'Reorder level', 'Status', 'Action'].map(
+                (heading) => (
+                  <th key={heading} scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
+                    {heading}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E5E7EB]">
+            {listings.slice(start, end).map((listing, index) => {
+              const status = getProductStatus(listing)
+              const isDeactivated = isDeactivatedListing(listing)
+              const isDiscounted = getEffectiveDiscount(listing) > 0
+              const editing = draft?.id === listing.id && canManage(listing)
+              const formId = `listing-edit-${listing.id}`
+
+              return (
+                <tr key={listing.id} className="hover:bg-[#F9FAFB]">
+                  <td className="px-3 py-2 text-xs text-[#6B7280]">{String(start + index + 1).padStart(2, '0')}</td>
+                  <td className="px-3 py-2">
+                    <img
+                      src={getListingImageSrc(listing)}
+                      alt=""
+                      loading="lazy"
+                      className="h-10 w-10 rounded-md bg-[#F3F4F6] object-contain"
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.fallback) {
+                          event.currentTarget.dataset.fallback = 'true'
+                          event.currentTarget.src = LISTING_IMAGE_FALLBACK
+                        }
+                      }}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <button type="button" onClick={() => onOpen(listing)} className="text-left font-semibold hover:underline">
+                      {listing.productName}
+                    </button>
+                    <div className="text-xs text-[#6B7280]">
+                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' ? ')}
+                    </div>
+                  </td>
+                  {editing ? (
+                    LISTING_EDIT_FIELDS.map(({ name, label, step, max }) => (
+                      <td key={name} className="px-3 py-2">
+                        <div className="relative w-fit">
+                          {name === 'item_price' && <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2" aria-hidden="true">?</span>}
+                          <input
+                            form={formId}
+                            type="number"
+                            inputMode={name === 'item_price' ? 'decimal' : 'numeric'}
+                            aria-label={`${label} for ${listing.productName}`}
+                            min="0"
+                            max={name === 'item_quantity' && listing.canRestock === false ? listing.stock : max}
+                            step={step}
+                            required
+                            disabled={saving}
+                            value={draft[name]}
+                            onChange={(event) => setDraft({ ...draft, [name]: event.target.value })}
+                            className={`w-24 rounded-md border border-[#E5E7EB] py-1.5 pr-2 text-sm focus:ring-2 focus:ring-[#102059] ${name === 'item_price' ? 'pl-5' : 'pl-2'}`}
+                          />
+                        </div>
+                      </td>
+                    ))
+                  ) : (
+                    <>
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {isDiscounted && (
+                          <span className="block font-semibold text-[#B91C1C]">₱{getDiscountedPrice(listing).toFixed(2)}</span>
+                        )}
+                        <span className={isDiscounted ? 'text-xs text-[#6B7280] line-through' : undefined}>
+                        ₱{listing.price.toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">{listing.stock}</td>
+                      <td className="px-3 py-2">{listing.reorderLevel}</td>
+                    </>
+                  )}
+                  <td className="px-3 py-2">
+                    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${LISTING_STATUS_STYLES[status]}`}>
+                      {status}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage(listing) && (
+                      <div className="flex items-center gap-2">
+                        {editing ? (
+                          <form id={formId} onSubmit={(event) => save(event, listing)} className="relative">
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              aria-label={`Save changes to ${listing.productName}`}
+                              className="rounded bg-[#102059] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#244693] disabled:opacity-60"
+                            >
+                              {saving ? 'Saving?' : 'Save'}
+                            </button>
+                            {!saving && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDraft(null)
+                                  setMessage('')
+                                }}
+                                className="absolute left-0 top-full mt-0.5 text-[10px] text-[#4B5563] hover:underline"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => startEditing(listing)}
+                            aria-label={`Edit ${listing.productName}`}
+                            className="rounded bg-[#102059] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#244693] disabled:opacity-60"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => {
+                            if (editing) setDraft(null)
+                            onToggleStatus(listing)
+                          }}
+                          aria-label={`${isDeactivated ? 'Reactivate' : 'Deactivate'} ${listing.productName}`}
+                          className={`rounded px-2.5 py-1.5 text-xs font-semibold text-white ${
+                            isDeactivated ? 'bg-[#166534] hover:bg-[#14532D]' : 'bg-[#DC2626] hover:bg-[#B91C1C]'
+                          }`}
+                        >
+                          {isDeactivated ? 'Reactivate' : 'Deactivate'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {message && <p role="status" className="mt-2 text-sm text-[#102059]">{message}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs text-[#102059]">
+        <p aria-live="polite">Showing {start + 1}?{end} of {listings.length} products</p>
+        <div className="flex items-center gap-3">
+          <button type="button" disabled={saving || page === 1} onClick={() => goToPage(page - 1)} className="hover:underline disabled:text-[#6B7280] disabled:no-underline">
+            Previous
+          </button>
+          <span>Page {page} of {pageCount}</span>
+          <button type="button" disabled={saving || page === pageCount} onClick={() => goToPage(page + 1)} className="hover:underline disabled:text-[#6B7280] disabled:no-underline">
+            Next
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
 const BUNDLE_CONTAINING_PREFIX = 'Bundle containing: '
 
 function parseBundleProductNames(description) {
@@ -578,15 +806,42 @@ export default function AgrivetStoreInformation({
       operatingHours: shop.operating_hours || '—',
       halfDay: formatHalfDaySchedule(shop.half_day_schedule),
       contactNumber: shop.contact_number || '',
-      coverPhoto: shopPermitUrl(shop.logo_url),
+      coverPhoto: storageUrl(shop.logo_url),
       profilePhoto: storageUrl(agrivet?.logo_url),
     }
   }, [shop, agrivet, agrivetInactive])
 
+  const listingViewCookie = `agrivet_listing_view_${auth?.user?.id ?? 'guest'}`
+  const [listingView, setListingView] = useState(() => {
+    if (typeof document === 'undefined') return 'grid'
+
+    return document.cookie.split(';').some((cookie) => cookie.trim() === `${listingViewCookie}=list`)
+      ? 'list'
+      : 'grid'
+  })
+
+  const changeListingView = (view) => {
+    setListingView(view)
+    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `${listingViewCookie}=${view}; Path=/dashboard; Max-Age=31536000; SameSite=Lax${secure}`
+  }
+  const [listingPageSize, setListingPageSize] = useState(10)
+  const storeTabCookie = isOwnerManager || isVendor
+    ? 'agrivet_store_tab_' + auth.user.id
+    : null
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window !== 'undefined') {
       const tab = new URLSearchParams(window.location.search).get('tab')
       if (tab && visibleTabs.includes(tab)) return tab
+
+      if (storeTabCookie) {
+        const savedTab = visibleTabs.find((candidate) =>
+          document.cookie.split(';').some(
+            (cookie) => cookie.trim() === storeTabCookie + '=' + candidate,
+          ),
+        )
+        if (savedTab) return savedTab
+      }
     }
     return 'about'
   })
@@ -687,9 +942,6 @@ export default function AgrivetStoreInformation({
         halfDay: '',
         halfDayOpening: '',
         halfDayClosing: '',
-        bankName: '',
-        accountName: '',
-        accountNumber: '',
         contactNumber: '',
         shopLat: '',
         shopLong: '',
@@ -704,9 +956,6 @@ export default function AgrivetStoreInformation({
       province: shop.shop_province || '',
       zipCode: shop.shop_postal_code || '',
       ...scheduleFieldsFromShop(shop),
-      bankName: shop.bank_name || '',
-      accountName: shop.account_name || '',
-      accountNumber: shop.account_number || '',
       contactNumber: shop.contact_number || '',
       shopLat: shop.shop_lat != null && shop.shop_lat !== '' ? String(shop.shop_lat) : '',
       shopLong: shop.shop_long != null && shop.shop_long !== '' ? String(shop.shop_long) : '',
@@ -735,6 +984,11 @@ export default function AgrivetStoreInformation({
     const newIndex = visibleTabs.indexOf(newTab)
     setDirection(newIndex > currentIndex ? 1 : -1)
     setActiveTab(newTab)
+
+    if (storeTabCookie && visibleTabs.includes(newTab)) {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+      document.cookie = storeTabCookie + '=' + newTab + '; Path=/dashboard; Max-Age=31536000; SameSite=Lax' + secure
+    }
   }
 
   const openRemoveVendor = (v) => {
@@ -815,9 +1069,6 @@ export default function AgrivetStoreInformation({
         province: shop.shop_province || '',
         zipCode: shop.shop_postal_code || '',
         ...scheduleFieldsFromShop(shop),
-        bankName: shop.bank_name || '',
-        accountName: shop.account_name || '',
-        accountNumber: shop.account_number || '',
         contactNumber: shop.contact_number || '',
         shopLat: shop.shop_lat != null && shop.shop_lat !== '' ? String(shop.shop_lat) : '',
         shopLong: shop.shop_long != null && shop.shop_long !== '' ? String(shop.shop_long) : '',
@@ -1032,10 +1283,11 @@ export default function AgrivetStoreInformation({
     )
   }
 
-  const updateListingItem = (listingId, payload, onSuccess) => {
+  const updateListingItem = (listingId, payload, onSuccess, visitOptions = {}) => {
     const url = getListingItemUpdateUrl(listingId)
     if (!url) return
     router.put(url, payload, {
+      ...visitOptions,
       preserveScroll: true,
       onSuccess,
     })
@@ -1076,6 +1328,7 @@ export default function AgrivetStoreInformation({
       {
         item_price: editListingFormData.price,
         item_quantity: editListingFormData.stock,
+        reorder_level: editListingFormData.reorderLevel,
       },
       () => {
         setIsEditingListing(false)
@@ -1267,7 +1520,7 @@ export default function AgrivetStoreInformation({
             : undefined,
           stock: product.item_quantity ?? 0,
           canRestock: product.can_restock !== false,
-          reorderLevel: 5,
+          reorderLevel: product.reorder_level ?? 5,
           popularity: product.sold_count ?? 0,
           photos,
           primaryPhotoIndex: 0,
@@ -1324,6 +1577,64 @@ export default function AgrivetStoreInformation({
     [productListings]
   )
   const deactivatedListingTotal = productListings.length - activeListingTotal
+  const handleExportListings = () => {
+    const escapeCell = (value) => {
+      const text = String(value ?? '')
+      const safeText = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text
+      return `"${safeText.replaceAll('"', '""')}"`
+    }
+
+    const rows = [
+      ['Product', 'Brand', 'Category', 'Unit', 'Price (PHP)', 'Stock', 'Status'],
+      ...activeListings.map((listing) => [
+        listing.productName,
+        listing.brand,
+        listing.category,
+        listing.unit,
+        listing.price.toFixed(2),
+        listing.stock,
+        getProductStatus(listing),
+      ]),
+    ]
+    const csv = rows.map((row) => row.map(escapeCell).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'product-listings.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const canManageListing = (listing) => canAddListings && Boolean(getListingItemUpdateUrl(listing.id))
+  const isListView = (isOwnerManager || isVendor) && listingView === 'list'
+
+  const renderProductListings = (listings) => (
+    isListView ? (
+      <ProductListingTable
+        key={JSON.stringify([listingPageSize, productSearchQuery, categoryFilter, productStatusFilter, productSortBy])}
+        listings={listings}
+        pageSize={listingPageSize}
+        canManage={canManageListing}
+        onOpen={handleOpenProductDetail}
+        onSave={updateListingItem}
+        onToggleStatus={handleProductStatusToggle}
+      />
+    ) : (
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        {listings.map((listing) => (
+          <ProductListingCard
+            key={listing.id}
+            listing={listing}
+            canManage={canManageListing(listing)}
+            onOpen={handleOpenProductDetail}
+            onToggleStatus={handleProductStatusToggle}
+          />
+        ))}
+      </div>
+    )
+  )
 
   if (!shop || !store) {
     return (
@@ -1890,7 +2201,7 @@ export default function AgrivetStoreInformation({
                       {flash.error}
                     </div>
                   )}
-                  <div className="mb-6 flex items-start justify-between">
+                  <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <h2 className="text-lg font-bold text-[#102059] mb-1">Product Listings</h2>
                       <p className="text-sm text-[#6B7280]">
@@ -1900,7 +2211,7 @@ export default function AgrivetStoreInformation({
                       </p>
                     </div>
                     {canAddListings && (
-                      <div className="flex gap-3">
+                      <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
                           onClick={() => setShowAddProductModal(true)}
@@ -1925,13 +2236,43 @@ export default function AgrivetStoreInformation({
                           <Package className="w-4 h-4" />
                           Create Bundle
                         </button>
+                        <button
+                          type="button"
+                          onClick={handleExportListings}
+                          disabled={activeListings.length === 0}
+                          className="flex items-center gap-2 px-4 py-2.5 border-2 border-[#187647] text-[#187647] text-sm font-semibold rounded-lg hover:bg-[#F0FDF4] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Download className="w-4 h-4" aria-hidden="true" />
+                          Export
+                        </button>
                       </div>
                     )}
                   </div>
 
+                  {(isOwnerManager || isVendor) && (
+                    <div className="mb-4 inline-flex rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-1" role="group" aria-label="Product display">
+                      {[{ id: 'grid', label: 'Grid', Icon: LayoutGrid }, { id: 'list', label: 'List', Icon: List }].map(
+                        ({ id, label, Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={listingView === id}
+                            onClick={() => changeListingView(id)}
+                            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold ${
+                              listingView === id ? 'bg-[#102059] text-white' : 'text-[#4B5563] hover:bg-[#E5E7EB]'
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                            {label}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  )}
+
                   <div className="mb-6">
                     <div className="flex flex-col gap-4">
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className={`grid grid-cols-2 gap-4 ${isListView ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                           <input
@@ -1978,6 +2319,16 @@ export default function AgrivetStoreInformation({
                             <option value="popularity">Popularity</option>
                           </select>
                         </div>
+                        {isListView && (
+                          <select
+                            aria-label="Products per page"
+                            value={listingPageSize}
+                            onChange={(event) => setListingPageSize(Number(event.target.value))}
+                            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#102059]"
+                          >
+                            {[10, 25, 50].map((size) => <option key={size} value={size}>Show {size}</option>)}
+                          </select>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2005,17 +2356,7 @@ export default function AgrivetStoreInformation({
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                      {activeListings.map((listing) => (
-                        <ProductListingCard
-                          key={listing.id}
-                          listing={listing}
-                          canManage={canAddListings && Boolean(getListingItemUpdateUrl(listing.id))}
-                          onOpen={handleOpenProductDetail}
-                          onToggleStatus={handleProductStatusToggle}
-                        />
-                      ))}
-                    </div>
+                    renderProductListings(activeListings)
                   )}
 
                   <div className="mt-10 border-t border-[#E5E7EB] pt-8">
@@ -2038,17 +2379,7 @@ export default function AgrivetStoreInformation({
                         </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                        {deactivatedListings.map((listing) => (
-                          <ProductListingCard
-                            key={listing.id}
-                            listing={listing}
-                            canManage={canAddListings && Boolean(getListingItemUpdateUrl(listing.id))}
-                            onOpen={handleOpenProductDetail}
-                            onToggleStatus={handleProductStatusToggle}
-                          />
-                        ))}
-                      </div>
+                      renderProductListings(deactivatedListings)
                     )}
                   </div>
                 </div>
@@ -2368,7 +2699,7 @@ export default function AgrivetStoreInformation({
                               <p className="font-semibold mb-1">Available for Payout</p>
                               <p>
                                 Current shop wallet balance from completed sales, minus previous payouts.
-                                This is the amount waiting to be transferred to the shop bank account.
+                                This is the amount awaiting payout.
                               </p>
                               <div className="absolute left-4 top-full w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#102059]" />
                             </div>

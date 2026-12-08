@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Farm extends Model
 {
+    protected $hidden = ['permits', 'permit_url', 'bank_name', 'account_name', 'account_number'];
+
     protected $fillable = [
         'name',
         'registered_business_name',

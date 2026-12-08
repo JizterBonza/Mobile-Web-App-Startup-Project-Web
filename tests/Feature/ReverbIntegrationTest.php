@@ -240,14 +240,12 @@ class ReverbIntegrationTest extends TestCase
         $this->assertSame([], $event->broadcastWith());
     }
 
-    public function test_web_auth_enforces_custom_expiry_and_inactivity(): void
+    public function test_web_auth_accepts_idle_sessions_with_legacy_expiry(): void
     {
         $user = $this->user();
         $this->enableAuthorization();
-        $this->actingAs($user)->withSession(['session_timeout' => now()->subMinute()])
-            ->postJson('/broadcasting/auth', $this->authBody($user))->assertUnauthorized();
-        $this->actingAs($user)->withSession(['session_timeout' => now()->addHour(), 'last_activity' => now()->subHours(3)])
-            ->postJson('/broadcasting/auth', $this->authBody($user))->assertUnauthorized();
+        $this->actingAs($user)->withSession(['session_timeout' => now()->subMinute(), 'last_activity' => now()->subHours(3)])
+            ->postJson('/broadcasting/auth', $this->authBody($user))->assertOk();
     }
 
     public function test_web_auth_requires_csrf_outside_the_test_bypass(): void
