@@ -8,6 +8,8 @@ import {
   Filter,
   Heart,
   Info,
+  LayoutGrid,
+  List,
   MapPin,
   Package,
   Pencil,
@@ -405,6 +407,132 @@ function ProductListingCard({ listing, canManage, onOpen, onToggleStatus }) {
   )
 }
 
+const LISTING_STATUS_STYLES = {
+  Active: 'bg-[#DCFCE7] text-[#166534]',
+  Low: 'bg-[#FEE2E2] text-[#991B1B]',
+  Out: 'bg-[#FEE2E2] text-[#991B1B]',
+  Inactive: 'bg-[#F3F4F6] text-[#4B5563]',
+}
+
+function ProductListingTable({ listings, pageSize, canManage, onOpen, onToggleStatus }) {
+  const [requestedPage, setRequestedPage] = useState(1)
+  const pageCount = Math.ceil(listings.length / pageSize)
+  const page = Math.min(requestedPage, pageCount)
+  const start = (page - 1) * pageSize
+  const end = Math.min(start + pageSize, listings.length)
+
+  return (
+    <>
+      <div
+        className="overflow-x-auto rounded-lg border border-[#E5E7EB]"
+        tabIndex={0}
+        role="region"
+        aria-label="Product listing table"
+      >
+        <table className="w-full min-w-[760px] text-left text-sm text-[#102059]">
+          <thead className="bg-[#F3F4F6] text-xs text-[#4B5563]">
+            <tr>
+              {['No.', 'Product image', 'Product name', 'Price', 'Stock', 'Reorder level', 'Status', 'Action'].map(
+                (heading) => (
+                  <th key={heading} scope="col" className="whitespace-nowrap px-3 py-3 font-semibold">
+                    {heading}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E5E7EB]">
+            {listings.slice(start, end).map((listing, index) => {
+              const status = getProductStatus(listing)
+              const isDeactivated = isDeactivatedListing(listing)
+              const isDiscounted = getEffectiveDiscount(listing) > 0
+
+              return (
+                <tr key={listing.id} className="hover:bg-[#F9FAFB]">
+                  <td className="px-3 py-2 text-xs text-[#6B7280]">{String(start + index + 1).padStart(2, '0')}</td>
+                  <td className="px-3 py-2">
+                    <img
+                      src={getListingImageSrc(listing)}
+                      alt=""
+                      loading="lazy"
+                      className="h-10 w-10 rounded-md bg-[#F3F4F6] object-contain"
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.fallback) {
+                          event.currentTarget.dataset.fallback = 'true'
+                          event.currentTarget.src = LISTING_IMAGE_FALLBACK
+                        }
+                      }}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <button type="button" onClick={() => onOpen(listing)} className="text-left font-semibold hover:underline">
+                      {listing.productName}
+                    </button>
+                    <div className="text-xs text-[#6B7280]">
+                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' ? ')}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {isDiscounted && (
+                      <span className="block font-semibold text-[#B91C1C]">?{getDiscountedPrice(listing).toFixed(2)}</span>
+                    )}
+                    <span className={isDiscounted ? 'text-xs text-[#6B7280] line-through' : undefined}>
+                    ₱{listing.price.toFixed(2)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">{listing.stock}</td>
+                  <td className="px-3 py-2">{listing.reorderLevel}</td>
+                  <td className="px-3 py-2">
+                    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${LISTING_STATUS_STYLES[status]}`}>
+                      {status}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage(listing) && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpen(listing, true)}
+                          aria-label={`Edit ${listing.productName}`}
+                          className="rounded bg-[#102059] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#244693]"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleStatus(listing)}
+                          aria-label={`${isDeactivated ? 'Reactivate' : 'Deactivate'} ${listing.productName}`}
+                          className={`rounded px-2.5 py-1.5 text-xs font-semibold text-white ${
+                            isDeactivated ? 'bg-[#166534] hover:bg-[#14532D]' : 'bg-[#DC2626] hover:bg-[#B91C1C]'
+                          }`}
+                        >
+                          {isDeactivated ? 'Reactivate' : 'Deactivate'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs text-[#102059]">
+        <p aria-live="polite">Showing {start + 1}?{end} of {listings.length} products</p>
+        <div className="flex items-center gap-3">
+          <button type="button" disabled={page === 1} onClick={() => setRequestedPage(page - 1)} className="hover:underline disabled:text-[#6B7280] disabled:no-underline">
+            Previous
+          </button>
+          <span>Page {page} of {pageCount}</span>
+          <button type="button" disabled={page === pageCount} onClick={() => setRequestedPage(page + 1)} className="hover:underline disabled:text-[#6B7280] disabled:no-underline">
+            Next
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
 const BUNDLE_CONTAINING_PREFIX = 'Bundle containing: '
 
 function parseBundleProductNames(description) {
@@ -579,6 +707,8 @@ export default function AgrivetStoreInformation({
     }
   }, [shop, agrivet, agrivetInactive])
 
+  const [listingView, setListingView] = useState('grid')
+  const [listingPageSize, setListingPageSize] = useState(10)
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window !== 'undefined') {
       const tab = new URLSearchParams(window.location.search).get('tab')
@@ -1036,14 +1166,14 @@ export default function AgrivetStoreInformation({
     })
   }
 
-  const handleOpenProductDetail = (listing) => {
+  const handleOpenProductDetail = (listing, edit = false) => {
     setSelectedListingDetail(listing)
     setEditListingFormData({
       price: listing.price.toString(),
       stock: listing.stock.toString(),
       reorderLevel: listing.reorderLevel.toString(),
     })
-    setIsEditingListing(false)
+    setIsEditingListing(edit)
     setShowProductDetailModal(true)
   }
 
@@ -1311,6 +1441,33 @@ export default function AgrivetStoreInformation({
     [productListings]
   )
   const deactivatedListingTotal = productListings.length - activeListingTotal
+  const canManageListing = (listing) => canAddListings && Boolean(getListingItemUpdateUrl(listing.id))
+  const isListView = (isOwnerManager || isVendor) && listingView === 'list'
+
+  const renderProductListings = (listings) => (
+    isListView ? (
+      <ProductListingTable
+        key={JSON.stringify([listingPageSize, productSearchQuery, categoryFilter, productStatusFilter, productSortBy])}
+        listings={listings}
+        pageSize={listingPageSize}
+        canManage={canManageListing}
+        onOpen={handleOpenProductDetail}
+        onToggleStatus={handleProductStatusToggle}
+      />
+    ) : (
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        {listings.map((listing) => (
+          <ProductListingCard
+            key={listing.id}
+            listing={listing}
+            canManage={canManageListing(listing)}
+            onOpen={handleOpenProductDetail}
+            onToggleStatus={handleProductStatusToggle}
+          />
+        ))}
+      </div>
+    )
+  )
 
   if (!shop || !store) {
     return (
@@ -1877,7 +2034,7 @@ export default function AgrivetStoreInformation({
                       {flash.error}
                     </div>
                   )}
-                  <div className="mb-6 flex items-start justify-between">
+                  <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <h2 className="text-lg font-bold text-[#102059] mb-1">Product Listings</h2>
                       <p className="text-sm text-[#6B7280]">
@@ -1887,7 +2044,7 @@ export default function AgrivetStoreInformation({
                       </p>
                     </div>
                     {canAddListings && (
-                      <div className="flex gap-3">
+                      <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
                           onClick={() => setShowAddProductModal(true)}
@@ -1916,9 +2073,30 @@ export default function AgrivetStoreInformation({
                     )}
                   </div>
 
+                  {(isOwnerManager || isVendor) && (
+                    <div className="mb-4 inline-flex rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-1" role="group" aria-label="Product display">
+                      {[{ id: 'grid', label: 'Grid', Icon: LayoutGrid }, { id: 'list', label: 'List', Icon: List }].map(
+                        ({ id, label, Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={listingView === id}
+                            onClick={() => setListingView(id)}
+                            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold ${
+                              listingView === id ? 'bg-[#102059] text-white' : 'text-[#4B5563] hover:bg-[#E5E7EB]'
+                            }`}
+                          >
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                            {label}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  )}
+
                   <div className="mb-6">
                     <div className="flex flex-col gap-4">
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className={`grid grid-cols-2 gap-4 ${isListView ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]" />
                           <input
@@ -1965,6 +2143,16 @@ export default function AgrivetStoreInformation({
                             <option value="popularity">Popularity</option>
                           </select>
                         </div>
+                        {isListView && (
+                          <select
+                            aria-label="Products per page"
+                            value={listingPageSize}
+                            onChange={(event) => setListingPageSize(Number(event.target.value))}
+                            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#102059]"
+                          >
+                            {[10, 25, 50].map((size) => <option key={size} value={size}>Show {size}</option>)}
+                          </select>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1992,17 +2180,7 @@ export default function AgrivetStoreInformation({
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                      {activeListings.map((listing) => (
-                        <ProductListingCard
-                          key={listing.id}
-                          listing={listing}
-                          canManage={canAddListings && Boolean(getListingItemUpdateUrl(listing.id))}
-                          onOpen={handleOpenProductDetail}
-                          onToggleStatus={handleProductStatusToggle}
-                        />
-                      ))}
-                    </div>
+                    renderProductListings(activeListings)
                   )}
 
                   <div className="mt-10 border-t border-[#E5E7EB] pt-8">
@@ -2025,17 +2203,7 @@ export default function AgrivetStoreInformation({
                         </p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                        {deactivatedListings.map((listing) => (
-                          <ProductListingCard
-                            key={listing.id}
-                            listing={listing}
-                            canManage={canAddListings && Boolean(getListingItemUpdateUrl(listing.id))}
-                            onOpen={handleOpenProductDetail}
-                            onToggleStatus={handleProductStatusToggle}
-                          />
-                        ))}
-                      </div>
+                      renderProductListings(deactivatedListings)
                     )}
                   </div>
                 </div>
