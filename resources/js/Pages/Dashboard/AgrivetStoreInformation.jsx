@@ -825,10 +825,22 @@ export default function AgrivetStoreInformation({
     document.cookie = `${listingViewCookie}=${view}; Path=/dashboard; Max-Age=31536000; SameSite=Lax${secure}`
   }
   const [listingPageSize, setListingPageSize] = useState(10)
+  const storeTabCookie = isOwnerManager || isVendor
+    ? 'agrivet_store_tab_' + auth.user.id
+    : null
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window !== 'undefined') {
       const tab = new URLSearchParams(window.location.search).get('tab')
       if (tab && visibleTabs.includes(tab)) return tab
+
+      if (storeTabCookie) {
+        const savedTab = visibleTabs.find((candidate) =>
+          document.cookie.split(';').some(
+            (cookie) => cookie.trim() === storeTabCookie + '=' + candidate,
+          ),
+        )
+        if (savedTab) return savedTab
+      }
     }
     return 'about'
   })
@@ -971,6 +983,11 @@ export default function AgrivetStoreInformation({
     const newIndex = visibleTabs.indexOf(newTab)
     setDirection(newIndex > currentIndex ? 1 : -1)
     setActiveTab(newTab)
+
+    if (storeTabCookie && visibleTabs.includes(newTab)) {
+      const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+      document.cookie = storeTabCookie + '=' + newTab + '; Path=/dashboard; Max-Age=31536000; SameSite=Lax' + secure
+    }
   }
 
   const openRemoveVendor = (v) => {
