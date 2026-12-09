@@ -11,7 +11,7 @@ class OrderRealtimeService
 {
     public function __construct(private readonly SafeBroadcastDispatcher $broadcasts) {}
 
-    public function shopOrder(int $orderId, array $previousRiderIds = []): void
+    public function shopOrder(int $orderId, array $previousRiderIds = [], bool $newlyVisible = false): void
     {
         $order = Order::query()->find($orderId);
         if (! $order) {
@@ -31,7 +31,7 @@ class OrderRealtimeService
             $channels[] = 'logistics-orders';
         }
 
-        $this->publish($channels, $order->getConnectionName());
+        $this->publish($channels, $order->getConnectionName(), $newlyVisible && $shopIds->isNotEmpty() ? (int) $order->id : null);
     }
 
     public function farmOrder(FarmOrder $order): void
@@ -51,7 +51,8 @@ class OrderRealtimeService
             $channels[] = 'shipping-orders';
         }
 
-        $this->publish($channels, $order->getConnectionName());
+        $newlyVisible = $order->deposit_paid_at && ! $order->getOriginal('deposit_paid_at');
+        $this->publish($channels, $order->getConnectionName(), $newlyVisible ? (int) $order->order_id : null);
     }
 
     private function userChannels(array $ids): array
@@ -59,11 +60,11 @@ class OrderRealtimeService
         return collect($ids)->filter()->map(fn ($id) => 'App.Models.User.'.$id)->all();
     }
 
-    private function publish(array $channels, ?string $connection): void
+    private function publish(array $channels, ?string $connection, ?int $newOrderId): void
     {
         // Pusher-compatible transports accept at most 100 channels per publish.
         foreach (array_chunk(array_unique($channels), 100) as $batch) {
-            $this->broadcasts->dispatch(new OrdersChanged($batch), $connection);
+            $this->broadcasts->dispatch(new OrdersChanged($batch, $newOrderId), $connection);
         }
     }
 }

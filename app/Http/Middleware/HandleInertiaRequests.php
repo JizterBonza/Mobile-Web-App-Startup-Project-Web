@@ -69,6 +69,15 @@ class HandleInertiaRequests extends Middleware
                 'error' => $request->session()->get('error'),
                 'message' => $request->session()->get('message'),
             ],
+            'orderSoundChannels' => fn () => match ($user?->user_type) {
+                User::TYPE_VENDOR => $user->shops()->pluck('shops.id')->map(fn ($id) => 'shop.'.$id)->all(),
+                User::TYPE_OWNER_MANAGER => array_values(array_filter([
+                    $user->agrivet_id ? 'agrivet-orders.'.$user->agrivet_id : null,
+                    $user->farm_id ? 'farm.'.$user->farm_id : null,
+                ])),
+                User::TYPE_ADMIN, User::TYPE_SUPER_ADMIN => ['logistics-orders'],
+                default => [],
+            },
             'messaging' => function () use ($user) {
                 if (! $user || ! in_array($user->user_type, [User::TYPE_VENDOR, User::TYPE_OWNER_MANAGER], true)) {
                     return ['unread_count' => 0];
