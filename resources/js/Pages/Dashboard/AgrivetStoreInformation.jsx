@@ -518,7 +518,7 @@ function ProductListingTable({ listings, pageSize, canManage, onOpen, onSave, on
                       {listing.productName}
                     </button>
                     <div className="text-xs text-[#6B7280]">
-                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' ? ')}
+                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' \u2022 ')}
                     </div>
                   </td>
                   {editing ? (
