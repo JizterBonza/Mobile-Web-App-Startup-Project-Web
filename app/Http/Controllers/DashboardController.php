@@ -125,19 +125,39 @@ class DashboardController extends Controller
         $returningCustomers = $customerRows->filter(fn ($c) => $c->order_count > 1)->count();
         $newCustomers = $totalCustomers - $returningCustomers;
 
-        $topBuyers = DB::table('orders')
-            ->join('order_items', 'orders.id', '=', 'order_items.order_id')
-            ->join('users', 'orders.user_id', '=', 'users.id')
-            ->join('user_details', 'users.user_detail_id', '=', 'user_details.id')
-            ->whereIn('order_items.shop_id', $shopIds)
-            ->whereBetween('order_items.created_at', [$start, $end])
-            ->select(
-                'orders.user_id',
-                DB::raw("CONCAT(user_details.first_name, ' ', user_details.last_name) as name"),
-                DB::raw('COUNT(DISTINCT orders.id) as total_orders'),
-                DB::raw('COALESCE(SUM(order_items.quantity * order_items.price_at_purchase), 0) as total_spent'),
+        // Allocate checkout charges by merchandise value, including across Agrivets.
+        $buyerOrders = $this->ownerManagerSalesItemsQuery($shopIds, $start, $end)
+            ->select('orders.user_id', 'order_details.total_amount')
+            ->selectRaw('SUM(order_items.quantity * order_items.price_at_purchase) as merchandise')
+            ->selectRaw('COUNT(*) as eligible_lines')
+            ->selectSub(
+                DB::table('order_items as checkout_items')
+                    ->whereColumn('checkout_items.order_id', 'orders.id')
+                    ->selectRaw('SUM(checkout_items.quantity * checkout_items.price_at_purchase)'),
+                'checkout_merchandise',
             )
-            ->groupBy('orders.user_id', 'user_details.first_name', 'user_details.last_name')
+            ->selectSub(
+                DB::table('order_items as checkout_items')
+                    ->whereColumn('checkout_items.order_id', 'orders.id')
+                    ->selectRaw('COUNT(*)'),
+                'checkout_lines',
+            )
+            ->groupBy('orders.id', 'orders.user_id', 'order_details.total_amount');
+
+        $topBuyers = DB::query()->fromSub($buyerOrders, 'buyer_orders')
+            ->join('users', 'buyer_orders.user_id', '=', 'users.id')
+            ->join('user_details', 'users.user_detail_id', '=', 'user_details.id')
+            ->select(
+                'buyer_orders.user_id',
+                DB::raw("CONCAT(user_details.first_name, ' ', user_details.last_name) as name"),
+                DB::raw('COUNT(*) as total_orders'),
+            )
+            ->selectRaw('SUM(ROUND(COALESCE(
+                1.0 * total_amount * merchandise / NULLIF(checkout_merchandise, 0),
+                1.0 * total_amount * eligible_lines / checkout_lines,
+                merchandise
+            ), 2)) as total_spent')
+            ->groupBy('buyer_orders.user_id', 'user_details.first_name', 'user_details.last_name')
             ->orderByDesc('total_spent')
             ->limit(10)
             ->get()
