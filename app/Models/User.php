@@ -42,6 +42,8 @@ class User extends Authenticatable
 
     const INACTIVE_ACCOUNT_MESSAGE = 'Your account is inactive. Please contact an administrator.';
 
+    const INACTIVE_FARM_MESSAGE = 'Your farm is inactive. Please contact an administrator.';
+
     const INACTIVE_AGRIVET_MESSAGE = 'Your Agrivet is inactive. Please contact an administrator.';
 
     /**
@@ -91,7 +93,7 @@ class User extends Authenticatable
     }
 
     /**
-     * The account row itself is active, before Agrivet access is considered.
+     * The account row itself is active, before business status is considered.
      */
     public function accountStatusIsActive(): bool
     {
@@ -99,47 +101,61 @@ class User extends Authenticatable
     }
 
     /**
-     * Owner/managers and vendors of an inactive Agrivet cannot sign in.
-     * A vendor who still belongs to another active Agrivet can.
+     * Check whether the account's associated businesses allow access.
      */
     public function organizationAllowsAccess(): bool
     {
+        return $this->organizationInactiveMessage() === null;
+    }
+
+    private function organizationInactiveMessage(): ?string
+    {
+        if ($this->user_type === self::TYPE_OWNER_MANAGER && $this->farm_id) {
+            $status = $this->managedFarm()->value('status');
+
+            if (strtolower(trim((string) $status)) !== self::STATUS_ACTIVE) {
+                return self::INACTIVE_FARM_MESSAGE;
+            }
+        }
+
         if ($this->user_type === self::TYPE_OWNER_MANAGER && $this->agrivet_id) {
             if ($this->relationLoaded('managedAgrivet')) {
-                return (bool) $this->managedAgrivet?->isActive();
+                return $this->managedAgrivet?->isActive() ? null : self::INACTIVE_AGRIVET_MESSAGE;
             }
 
             $status = Agrivet::query()->whereKey($this->agrivet_id)->value('status');
 
-            return Agrivet::statusIsActive($status);
+            return Agrivet::statusIsActive($status) ? null : self::INACTIVE_AGRIVET_MESSAGE;
         }
 
         if ($this->user_type === self::TYPE_VENDOR) {
             if ($this->relationLoaded('agrivets')) {
                 if ($this->agrivets->isEmpty()) {
-                    return true;
+                    return null;
                 }
 
-                return $this->agrivets->contains(fn (Agrivet $agrivet) => $agrivet->isActive());
+                return $this->agrivets->contains(fn (Agrivet $agrivet) => $agrivet->isActive())
+                    ? null
+                    : self::INACTIVE_AGRIVET_MESSAGE;
             }
 
             $assigned = DB::table('agrivet_vendor')->where('vendor_id', $this->id)->exists();
             if (! $assigned) {
-                return true;
+                return null;
             }
 
             return DB::table('agrivet_vendor')
                 ->join('agrivets', 'agrivets.id', '=', 'agrivet_vendor.agrivet_id')
                 ->where('agrivet_vendor.vendor_id', $this->id)
                 ->whereRaw('LOWER(TRIM(agrivets.status)) = ?', ['active'])
-                ->exists();
+                ->exists() ? null : self::INACTIVE_AGRIVET_MESSAGE;
         }
 
-        return true;
+        return null;
     }
 
     /**
-     * Sign-in and API access require an active account and an active Agrivet.
+     * Sign-in and API access require an active account and eligible business access.
      */
     public function isActive(): bool
     {
@@ -147,7 +163,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Status shown to admins. An active account under a disabled Agrivet is inactive.
+     * Status shown to admins. An active account can be inactive because of its business status.
      */
     public function effectiveStatus(): string
     {
@@ -161,7 +177,7 @@ class User extends Authenticatable
     }
 
     /**
-     * The account cannot be switched back on while its Agrivet is inactive.
+     * The account cannot be switched back on while its business status blocks access.
      */
     public function accessLockedByOrganization(): bool
     {
@@ -171,8 +187,8 @@ class User extends Authenticatable
 
     public function inactiveMessage(): string
     {
-        if ($this->accountStatusIsActive() && ! $this->organizationAllowsAccess()) {
-            return self::INACTIVE_AGRIVET_MESSAGE;
+        if ($this->accountStatusIsActive()) {
+            return $this->organizationInactiveMessage() ?? self::INACTIVE_ACCOUNT_MESSAGE;
         }
 
         return self::INACTIVE_ACCOUNT_MESSAGE;

@@ -929,7 +929,7 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
                                                         }
                                                         title={
                                                             user.status_locked
-                                                                ? "Inactive while the Agrivet is disabled"
+                                                                ? "Inactive while the associated business is disabled"
                                                                 : undefined
                                                         }
                                                         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-all duration-300 disabled:opacity-50 ${
