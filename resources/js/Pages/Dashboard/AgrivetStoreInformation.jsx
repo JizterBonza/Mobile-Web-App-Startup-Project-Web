@@ -4,6 +4,7 @@ import { Link, router } from '@inertiajs/react'
 import {
   ArrowLeft,
   CheckCircle,
+  ChevronDown,
   Clock,
   Download,
   Filter,
@@ -47,6 +48,7 @@ import PinLocationMap from '../../Components/PinLocationMap'
 import OwnerManagerOrdersPanel from '../../Components/Dashboard/OwnerManagerOrdersPanel'
 import AgrivetBrandingModal from '../../Components/Dashboard/AgrivetBrandingModal'
 import HalfDayHoursFields from '../../Components/HalfDayHoursFields'
+import { downloadProductListingsExcel, downloadProductListingsPdf } from '../../utils/productListingsReport'
 import { storageUrl } from '../../utils/storageUrl'
 import { formatHalfDaySchedule, halfDayError, parseHalfDaySchedule } from '../../utils/storeSchedule'
 
@@ -516,7 +518,7 @@ function ProductListingTable({ listings, pageSize, canManage, onOpen, onSave, on
                       {listing.productName}
                     </button>
                     <div className="text-xs text-[#6B7280]">
-                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' ? ')}
+                      {[listing.brand, listing.category, listing.unit].filter(Boolean).join(' \u2022 ')}
                     </div>
                   </td>
                   {editing ? (
@@ -1577,34 +1579,34 @@ export default function AgrivetStoreInformation({
     [productListings]
   )
   const deactivatedListingTotal = productListings.length - activeListingTotal
-  const handleExportListings = () => {
-    const escapeCell = (value) => {
-      const text = String(value ?? '')
-      const safeText = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text
-      return `"${safeText.replaceAll('"', '""')}"`
-    }
+  const [showExportOptions, setShowExportOptions] = useState(false)
+  const [exportingListings, setExportingListings] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const exportButton = useRef(null)
+  const handleExportListings = async (format) => {
+    if (exportingListings || activeListings.length === 0) return
 
-    const rows = [
-      ['Product', 'Brand', 'Category', 'Unit', 'Price (PHP)', 'Stock', 'Status'],
-      ...activeListings.map((listing) => [
-        listing.productName,
-        listing.brand,
-        listing.category,
-        listing.unit,
-        listing.price.toFixed(2),
-        listing.stock,
-        getProductStatus(listing),
-      ]),
-    ]
-    const csv = rows.map((row) => row.map(escapeCell).join(',')).join('\r\n')
-    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'product-listings.csv'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setExportingListings(true)
+    setExportError('')
+    const rows = activeListings.map((listing) => [
+      listing.productName,
+      listing.brand,
+      listing.category,
+      listing.unit,
+      listing.price,
+      listing.stock,
+      getProductStatus(listing),
+    ])
+
+    try {
+      const download = format === 'excel' ? downloadProductListingsExcel : downloadProductListingsPdf
+      await download(rows)
+    } catch (error) {
+      console.error('Product listings export failed', error)
+      setExportError('Could not download the report. Please try again.')
+    } finally {
+      setExportingListings(false)
+    }
   }
 
   const canManageListing = (listing) => canAddListings && Boolean(getListingItemUpdateUrl(listing.id))
@@ -2236,18 +2238,53 @@ export default function AgrivetStoreInformation({
                           <Package className="w-4 h-4" />
                           Create Bundle
                         </button>
-                        <button
-                          type="button"
-                          onClick={handleExportListings}
-                          disabled={activeListings.length === 0}
-                          className="flex items-center gap-2 px-4 py-2.5 border-2 border-[#187647] text-[#187647] text-sm font-semibold rounded-lg hover:bg-[#F0FDF4] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        <div
+                          className="relative"
+                          onBlur={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) setShowExportOptions(false)
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape' && showExportOptions) {
+                              setShowExportOptions(false)
+                              exportButton.current?.focus()
+                            }
+                          }}
                         >
-                          <Download className="w-4 h-4" aria-hidden="true" />
-                          Export
-                        </button>
+                          <button
+                            ref={exportButton}
+                            type="button"
+                            onClick={() => setShowExportOptions(!showExportOptions)}
+                            aria-expanded={showExportOptions}
+                            disabled={activeListings.length === 0 || exportingListings}
+                            className="flex items-center gap-2 px-4 py-2.5 border-2 border-[#187647] text-[#187647] text-sm font-semibold rounded-lg hover:bg-[#F0FDF4] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Download className="w-4 h-4" aria-hidden="true" />
+                            {exportingListings ? 'Exporting…' : 'Export'}
+                            <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          {showExportOptions && activeListings.length > 0 && (
+                            <div className="absolute right-0 z-20 mt-2 w-52 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                              {[['excel', 'Download Excel (.xlsx)'], ['pdf', 'Download PDF (.pdf)']].map(([format, label]) => (
+                                <button
+                                  key={format}
+                                  type="button"
+                                  onClick={() => {
+                                    setShowExportOptions(false)
+                                    void handleExportListings(format)
+                                  }}
+                                  className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-green-50 focus-visible:bg-green-50"
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
+
+                  {exportError && <p role="alert" className="mb-4 text-sm text-red-700">{exportError}</p>}
 
                   {(isOwnerManager || isVendor) && (
                     <div className="mb-4 inline-flex rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-1" role="group" aria-label="Product display">

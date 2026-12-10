@@ -29,19 +29,20 @@ export function createNotificationSounds() {
         if (audio?.state !== 'running') return
 
         frequencies.forEach((frequency, index) => {
-            const start = audio.currentTime + index * 0.12
+            const start = audio.currentTime + index * 0.30
+            const end = start + 0.45
             const tone = audio.createOscillator()
             const volume = audio.createGain()
 
             tone.frequency.value = frequency
             volume.gain.setValueAtTime(0, start)
-            volume.gain.linearRampToValueAtTime(0.12, start + 0.02)
-            volume.gain.exponentialRampToValueAtTime(0.001, start + 0.18)
+            volume.gain.linearRampToValueAtTime(0.36, start + 0.02)
+            volume.gain.exponentialRampToValueAtTime(0.001, end)
 
             tone.connect(volume)
             volume.connect(audio.destination)
             tone.start(start)
-            tone.stop(start + 0.18)
+            tone.stop(end)
             tone.onended = () => {
                 tone.disconnect()
                 volume.disconnect()

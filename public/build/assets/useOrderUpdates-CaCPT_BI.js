@@ -1,1 +1,0 @@
-import{u as d,r as p,e as f,f as l}from"./app-C8psQaBS.js";function g(u,c=["orders"]){var t,a;const r=(a=(t=d().props.auth)==null?void 0:t.user)==null?void 0:a.id,e=u.filter(Boolean).join(","),o=c.join(",");p.useEffect(()=>{if(!r||!e)return;const n=()=>l(o.split(",")),i=e.split(",").map(s=>f(s,{".orders.changed":n},n));return()=>i.forEach(s=>s())},[r,e,o])}export{g as u};
