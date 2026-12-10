@@ -23,6 +23,9 @@
     "dependencies": {
         "@inertiajs/react": "^2.2.9",
         "@vitejs/plugin-react": "^4.7.0",
+        "exceljs": "^4.4.0",
+        "jspdf": "^4.2.1",
+        "jspdf-autotable": "^5.0.9",
         "leaflet": "^1.9.4",
         "lucide-react": "^1.7.0",
         "motion": "^12.38.0",
