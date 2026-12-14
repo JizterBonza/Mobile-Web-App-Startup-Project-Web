@@ -105,6 +105,7 @@ trait ManagesShopOrders
                 'items.item_name',
                 'order_items.quantity',
                 'order_items.price_at_purchase',
+                'order_items.selling_option_label_at_purchase',
                 'order_items.original_price',
                 'order_items.platform_fee',
                 'order_items.discount_percent_at_purchase',
@@ -180,7 +181,8 @@ trait ManagesShopOrders
 
                 return [
                     'id'           => (int) $item->id,
-                    'name'         => $item->item_name_at_purchase ?: $item->item_name,
+                    'name'         => ($item->item_name_at_purchase ?: $item->item_name)
+                        . ($item->selling_option_label_at_purchase ? ' / ' . $item->selling_option_label_at_purchase : ''),
                     'quantity'     => (int) $item->quantity,
                     'price'        => $vendorPrices['price'],
                     'originalPrice' => $vendorPrices['original_price'],

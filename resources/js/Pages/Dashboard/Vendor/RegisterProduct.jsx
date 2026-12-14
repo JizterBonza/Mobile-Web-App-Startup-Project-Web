@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
 import { useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, CheckCircle, Upload, Star, Clock } from 'lucide-react'
 import VendorKlasmeytLayout from '../../../Layouts/VendorKlasmeytLayout'
@@ -8,6 +9,7 @@ export default function RegisterProduct({
     auth,
     categories = [],
     subCategories = [],
+    sellingOptionPresets = [],
     authUser,
     layoutType = 'vendor',
     submitUrl = '/dashboard/vendor/product-catalog',
@@ -23,6 +25,7 @@ export default function RegisterProduct({
     const [primaryPhotoIndex, setPrimaryPhotoIndex] = useState(0)
 
     const form = useForm({
+        selling_options: [],
         brand:               '',
         product_name:        '',
         category_id:         '',
@@ -133,6 +136,7 @@ export default function RegisterProduct({
             return {
                 ...data,
                 images,
+                selling_options: JSON.stringify(data.selling_options),
                 primary_image_index: primaryPhotoIndex,
             }
         })
@@ -230,6 +234,9 @@ export default function RegisterProduct({
             )}
 
             <form onSubmit={handleSubmit}>
+                {(currentStep === 1 || (currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')))) && (
+                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} />
+                )}
 
                 {currentStep === 1 && (
                     <div className={stepCardClass}>

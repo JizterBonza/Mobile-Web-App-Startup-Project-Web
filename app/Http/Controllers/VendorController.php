@@ -386,6 +386,7 @@ class VendorController extends Controller
             });
 
         return Inertia::render('Dashboard/Vendor/RegisterProduct', [
+            'sellingOptionPresets' => \App\Models\SellingOption::where('is_active', true)->orderBy('label')->get(),
             'shop' => [
                 'id' => $shop->id,
                 'shop_name' => $shop->shop_name,
@@ -681,7 +682,7 @@ class VendorController extends Controller
 
         $inventory = DB::table('items')
             ->where('shop_id', $shop->id)
-            ->select('id', 'product_catalog_id', 'item_name', 'item_quantity', 'item_price', 'category', 'item_status', 'sold_count', 'is_bundle', 'bundle_catalog_ids')
+            ->select('id', 'product_catalog_id', 'item_name', 'item_quantity', 'item_price', 'category', 'item_status', 'sold_count', 'is_bundle', 'bundle_catalog_ids', 'stock_method')
             ->orderBy('item_name', 'asc')
             ->get();
 
@@ -698,6 +699,7 @@ class VendorController extends Controller
                 'category' => $item->category,
                 'item_status' => $item->item_status,
                 'sold_count' => $item->sold_count,
+                'stock_method' => $item->stock_method,
                 'can_restock' => ! ($restockBlockedByItemId[$item->id] ?? false),
             ];
         });
@@ -731,6 +733,10 @@ class VendorController extends Controller
         if (!$product) {
             return redirect()->back()
                 ->withErrors(['error' => 'Product not found.']);
+        }
+
+        if ($product->stock_method) {
+            return redirect()->back()->withErrors(['item_quantity' => 'Manage stock for this listing in Store Products.']);
         }
 
         $request->validate([

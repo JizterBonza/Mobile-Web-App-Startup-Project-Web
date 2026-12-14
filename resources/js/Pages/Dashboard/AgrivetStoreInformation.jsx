@@ -239,6 +239,7 @@ function mapCatalogToRegisteredProduct(entry) {
   return {
     id: entry.id,
     productId: entry.id,
+    selling_options: entry.selling_options ?? [],
     productName: entry.product_name || '',
     brand: entry.brand || '',
     category: entry.category_name || 'Uncategorized',
@@ -697,6 +698,85 @@ function getProductSuccessTitle(message) {
   if (lower.includes('bundle')) return 'Bundle Created Successfully'
   if (lower.includes('added')) return 'Product Added Successfully'
   return 'Listing Updated Successfully'
+}
+
+function listingPayload(data, hasOptions) {
+  if (!hasOptions) {
+    return { item_price: data.price, item_quantity: data.stock, reorder_level: data.reorderLevel }
+  }
+
+  const options = data.options ?? []
+  return {
+    item_price: options[0]?.price || 0,
+    item_quantity: 0,
+    reorder_level: 0,
+    stock_method: data.stockMethod ?? 'shared',
+    shared_stock_quantity: data.sharedStock ?? '',
+    shared_reorder_level: data.sharedReorder ?? '',
+    listing_options: options.map(({ catalog_option_id, price, stock_quantity, reorder_level }) => ({
+      catalog_option_id, price, stock_quantity, reorder_level,
+    })),
+  }
+}
+
+function ListingOptionsFields({ options, data, setData }) {
+  const selected = data.options ?? []
+  const method = data.stockMethod ?? 'shared'
+  const unit = options.find(option => option.id === selected[0]?.catalog_option_id)?.amount_unit
+
+  function field(label, value, onChange, step) {
+    return (
+      <label className="grid gap-1">
+        {label}
+        <input className="rounded border p-2" type="number" min="0" step={step}
+          value={value ?? ''} onChange={event => onChange(event.target.value)} />
+      </label>
+    )
+  }
+
+  return (
+    <fieldset className="grid gap-3 rounded-lg border p-4">
+      <legend className="px-2 font-semibold">Options, Pricing, and Stock</legend>
+      <label className="grid gap-1">
+        Stock method
+        <select value={method} onChange={event => setData({ ...data, stockMethod: event.target.value })}>
+          <option value="shared">Shared stock</option>
+          <option value="separate">Separate stock per option</option>
+        </select>
+      </label>
+      {method === 'shared' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {field(unit ? 'Shared stock (' + unit + ')' : 'Shared stock', data.sharedStock,
+            value => setData({ ...data, sharedStock: value }), '0.0001')}
+          {field('Shared reorder level', data.sharedReorder,
+            value => setData({ ...data, sharedReorder: value }), '0.0001')}
+        </div>
+      )}
+      {options.map(option => {
+        const row = selected.find(entry => entry.catalog_option_id === option.id)
+        const change = (key, value) => setData({
+          ...data, options: selected.map(entry => entry === row ? { ...entry, [key]: value } : entry),
+        })
+        return (
+          <div key={option.id}>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={Boolean(row)} onChange={event => setData({
+                ...data, options: event.target.checked
+                  ? [...selected, { catalog_option_id: option.id, price: '', stock_quantity: '', reorder_level: '' }]
+                  : selected.filter(entry => entry !== row),
+              })} />
+              {option.label} · {option.amount_per_purchase} {option.amount_unit} · {option.delivery_weight_kg} kg packed
+            </label>
+            {row && <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {field('Price per option', row.price, value => change('price', value), '0.01')}
+              {method === 'separate' && field('Available units', row.stock_quantity, value => change('stock_quantity', value), '1')}
+              {method === 'separate' && field('Reorder level', row.reorder_level, value => change('reorder_level', value), '1')}
+            </div>}
+          </div>
+        )
+      })}
+    </fieldset>
+  )
 }
 
 export default function AgrivetStoreInformation({
@@ -1256,12 +1336,11 @@ export default function AgrivetStoreInformation({
     setShowProductAddSuggestions(false)
   }
 
+  const hasCatalogOptions = Boolean(selectedCatalogProduct?.selling_options?.length)
   const handleSaveListing = () => {
     if (
       !selectedCatalogProduct ||
-      !listingFormData.price ||
-      !listingFormData.stock ||
-      !listingFormData.reorderLevel ||
+      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
       !storeListingUrl
     ) {
       return
@@ -1271,9 +1350,7 @@ export default function AgrivetStoreInformation({
       storeListingUrl,
       {
         product_catalog_id: selectedCatalogProduct.id,
-        item_price: listingFormData.price,
-        item_quantity: listingFormData.stock,
-        reorder_level: listingFormData.reorderLevel,
+        ...listingPayload(listingFormData, hasCatalogOptions),
       },
       {
         preserveScroll: true,
@@ -1309,16 +1386,24 @@ export default function AgrivetStoreInformation({
       price: listing.price.toString(),
       stock: listing.stock.toString(),
       reorderLevel: listing.reorderLevel.toString(),
+      stockMethod: listing.stockMethod,
+      sharedStock: listing.sharedStock,
+      sharedReorder: listing.sharedReorder,
+      options: listing.options.filter(option => option.catalog_option?.is_active).map(option => ({
+        ...option, catalog_option_id: option.product_catalog_selling_option_id,
+      })),
     })
     setIsEditingListing(false)
     setShowProductDetailModal(true)
   }
 
+  const editCatalogOptions = registeredProducts.find(product => product.id === selectedListingDetail?.productCatalogId)?.selling_options ?? []
   const handleSaveListingEdit = () => {
     if (!selectedListingDetail) return
 
     const nextStock = Number(editListingFormData.stock)
     if (
+      !editCatalogOptions.length &&
       selectedListingDetail.canRestock === false &&
       nextStock > Number(selectedListingDetail.stock)
     ) {
@@ -1328,9 +1413,7 @@ export default function AgrivetStoreInformation({
     updateListingItem(
       selectedListingDetail.id,
       {
-        item_price: editListingFormData.price,
-        item_quantity: editListingFormData.stock,
-        reorder_level: editListingFormData.reorderLevel,
+        ...listingPayload(editListingFormData, Boolean(editCatalogOptions.length)),
       },
       () => {
         setIsEditingListing(false)
@@ -1506,6 +1589,11 @@ export default function AgrivetStoreInformation({
           id: product.id,
           productId: product.id,
           productCatalogId: product.product_catalog_id ?? null,
+          stockMethod: product.stock_method,
+          sharedStock: product.shared_stock_quantity,
+          sharedReorder: product.shared_reorder_level,
+          sharedUnit: product.shared_stock_unit,
+          options: product.listing_options ?? [],
           productName: product.item_name || '',
           brand:
             product.brand ||
@@ -3566,7 +3654,10 @@ export default function AgrivetStoreInformation({
                       </div>
                     </div>
 
-                    <div className="space-y-4">
+                    {hasCatalogOptions ? (
+                      <ListingOptionsFields options={selectedCatalogProduct.selling_options} data={listingFormData} setData={setListingFormData} />
+                    ) : null}
+                    <div className={hasCatalogOptions ? "hidden" : "space-y-4"}>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
@@ -3636,9 +3727,7 @@ export default function AgrivetStoreInformation({
                     type="button"
                     onClick={handleSaveListing}
                     disabled={
-                      !listingFormData.price ||
-                      !listingFormData.stock ||
-                      !listingFormData.reorderLevel ||
+                      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
                       !storeListingUrl
                     }
                     className="px-6 py-2.5 bg-[#102059] text-white rounded-lg hover:bg-[#244693] transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
@@ -3903,6 +3992,22 @@ export default function AgrivetStoreInformation({
                   />
                 </div>
 
+                {isEditingListing && editCatalogOptions.length > 0 && (
+                  <ListingOptionsFields options={editCatalogOptions} data={editListingFormData} setData={setEditListingFormData} />
+                )}
+                {!isEditingListing && selectedListingDetail.options.length > 0 && (
+                  <ul className="space-y-1">
+                    {selectedListingDetail.options.map(option => (
+                      <li key={option.id}>{option.catalog_option?.label} · ₱{option.price}{option.stock_quantity != null && ' · Stock: ' + option.stock_quantity}
+                        {option.reorder_level != null && Number(option.stock_quantity) <= Number(option.reorder_level) && ' · Low stock'}
+                      </li>
+                    ))}
+                    {selectedListingDetail.stockMethod === 'shared' && <li>
+                      Shared stock: {selectedListingDetail.sharedStock} {selectedListingDetail.sharedUnit}
+                      {selectedListingDetail.sharedReorder != null && Number(selectedListingDetail.sharedStock) <= Number(selectedListingDetail.sharedReorder) && ' · Low stock'}
+                    </li>}
+                  </ul>
+                )}
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">

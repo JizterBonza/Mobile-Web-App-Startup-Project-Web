@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use App\Models\ActivityLog;
+use App\Models\ProductCatalogSellingOption;
+use App\Models\SellingOption;
+use App\Services\CatalogSellingOptions;
 use App\Models\ProductCatalog;
 use App\Models\Category;
 use App\Models\SubCategory;
@@ -37,7 +40,7 @@ class SuperAdminProductController extends Controller
      */
     public function create()
     {
-        return Inertia::render('Dashboard/SuperAdmin/RegisterProduct', $this->catalogFormOptions());
+        return Inertia::render('Dashboard/SuperAdmin/RegisterProduct', $this->catalogFormOptions() + $this->sellingOptionFields());
     }
 
     /**
@@ -49,6 +52,7 @@ class SuperAdminProductController extends Controller
 
         return Inertia::render('Dashboard/SuperAdmin/ProductShow', [
             'product' => [
+                'selling_options' => $this->sellingOptionFields($p)['assignedSellingOptions'],
                 'id'                  => $p->id,
                 'brand'               => $p->brand,
                 'product_name'        => $p->product_name,
@@ -76,21 +80,27 @@ class SuperAdminProductController extends Controller
 
         $stored = $this->catalogImagesFromRequest($request);
 
-        $catalog = ProductCatalog::create([
-            'brand'               => $request->brand,
-            'product_name'        => $request->product_name,
-            'category_id'         => $request->category_id,
-            'sub_category_id'     => $request->sub_category_id,
-            'weight'              => $request->weight,
-            'unit'                => $request->unit,
-            'description'         => $request->description,
-            'images'              => $stored['images'],
-            'primary_image_index' => $stored['primary_image_index'],
-            'status'              => ProductCatalog::STATUS_ACTIVE,
-            'created_by'          => auth()->id(),
-            'reviewed_by'         => auth()->id(),
-            'reviewed_at'         => now(),
-        ]);
+        $options = CatalogSellingOptions::readInput($request);
+        $catalog = DB::transaction(function () use ($request, $stored, $options) {
+            $catalog = ProductCatalog::create([
+                'brand'               => $request->brand,
+                'product_name'        => $request->product_name,
+                'category_id'         => $request->category_id,
+                'sub_category_id'     => $request->sub_category_id,
+                'weight'              => $request->weight,
+                'unit'                => $request->unit,
+                'description'         => $request->description,
+                'images'              => $stored['images'],
+                'primary_image_index' => $stored['primary_image_index'],
+                'status'              => ProductCatalog::STATUS_ACTIVE,
+                'created_by'          => auth()->id(),
+                'reviewed_by'         => auth()->id(),
+                'reviewed_at'         => now(),
+            ]);
+            CatalogSellingOptions::sync($catalog, $options);
+
+            return $catalog;
+        });
 
         ActivityLog::log(
             'created',
@@ -114,7 +124,7 @@ class SuperAdminProductController extends Controller
             ->findOrFail($id);
 
         return Inertia::render('Dashboard/SuperAdmin/EditProduct', array_merge(
-            $this->catalogFormOptions($p->category_id, $p->sub_category_id),
+            $this->catalogFormOptions($p->category_id, $p->sub_category_id) + $this->sellingOptionFields($p),
             [
                 'product' => [
                     'id'                  => $p->id,
@@ -162,6 +172,7 @@ class SuperAdminProductController extends Controller
             'status'              => 'required|string|in:active,inactive',
         ]);
 
+        $options = CatalogSellingOptions::readInput($request);
         $existingImages = array_values($catalog->images ?? []);
         $imagePaths = [];
 
@@ -191,18 +202,22 @@ class SuperAdminProductController extends Controller
 
         $primarySlot = (int) ($request->primary_image_index ?? 0);
 
-        $catalog->update([
-            'brand'               => $request->brand,
-            'product_name'        => $request->product_name,
-            'category_id'         => $request->category_id,
-            'sub_category_id'     => $request->sub_category_id,
-            'weight'              => $request->weight,
-            'unit'                => $request->unit,
-            'description'         => $request->description,
-            'images'              => $orderedImages,
-            'primary_image_index' => $storedIndexBySlot[$primarySlot] ?? 0,
-            'status'              => $request->status,
-        ]);
+        DB::transaction(function () use ($catalog, $request, $orderedImages, $storedIndexBySlot, $primarySlot, $options) {
+            ProductCatalog::whereKey($catalog->id)->lockForUpdate()->firstOrFail();
+            CatalogSellingOptions::sync($catalog, $options);
+            $catalog->update([
+                'brand'               => $request->brand,
+                'product_name'        => $request->product_name,
+                'category_id'         => $request->category_id,
+                'sub_category_id'     => $request->sub_category_id,
+                'weight'              => $request->weight,
+                'unit'                => $request->unit,
+                'description'         => $request->description,
+                'images'              => $orderedImages,
+                'primary_image_index' => $storedIndexBySlot[$primarySlot] ?? 0,
+                'status'              => $request->status,
+            ]);
+        });
 
         ActivityLog::log(
             'updated',
@@ -299,6 +314,16 @@ class SuperAdminProductController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function sellingOptionFields(?ProductCatalog $product = null): array
+    {
+        return [
+            'sellingOptionPresets' => SellingOption::where('is_active', true)->orderBy('label')->get(),
+            'assignedSellingOptions' => $product
+                ? ProductCatalogSellingOption::where('product_catalog_id', $product->id)->orderBy('label')->get()
+                : [],
+        ];
+    }
+
     private function catalogFormOptions($includeCategoryId = null, $includeSubCategoryId = null): array
     {
         $categories = Category::query()

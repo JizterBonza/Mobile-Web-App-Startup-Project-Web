@@ -13,10 +13,10 @@ class CartController extends Controller
     use EnsuresApiOwnership;
 
     /** Cart select: exclude status, created_at, updated_at */
-    private const CART_SELECT = ['id', 'user_id', 'item_id', 'quantity', 'price_snapshot'];
+    private const CART_SELECT = ['id', 'user_id', 'item_id', 'quantity', 'price_snapshot', 'item_selling_option_id'];
 
     /** Item select: exclude item_status, created_at, updated_at */
-    private const ITEM_SELECT = ['id', 'shop_id', 'product_catalog_id', 'item_name', 'item_description', 'item_price', 'discount_percent', 'discount_type', 'discount_expires_at', 'item_quantity', 'category', 'item_images', 'average_rating', 'total_reviews', 'sold_count', 'weight', 'metric', 'is_bundle'];
+    private const ITEM_SELECT = ['id', 'shop_id', 'product_catalog_id', 'item_name', 'item_description', 'item_price', 'discount_percent', 'discount_type', 'discount_expires_at', 'item_quantity', 'category', 'item_images', 'average_rating', 'total_reviews', 'sold_count', 'weight', 'metric', 'is_bundle', 'stock_method', 'shared_stock_quantity', 'shared_stock_unit'];
 
     /** Shop select: exclude shop_status, created_at, updated_at */
     private const SHOP_SELECT = ['id', 'agrivet_id', 'zone_id', 'shop_name', 'shop_description', 'shop_address', 'shop_city', 'shop_postal_code', 'shop_province', 'shop_lat', 'shop_long', 'contact_number', 'average_rating', 'total_reviews'];
@@ -28,6 +28,7 @@ class CartController extends Controller
             'item:' . implode(',', self::ITEM_SELECT),
             'item.shop:' . implode(',', self::SHOP_SELECT),
             'item.shop.zone:id,name,is_cod',
+            'sellingOption.catalogOption',
         ];
 
         if ($includeUser) {
@@ -59,6 +60,8 @@ class CartController extends Controller
     private function formatCart(Cart $cart): array
     {
         $item = $cart->relationLoaded('item') ? $cart->item : null;
+        $option = $cart->sellingOption;
+        $item = $item ? \App\Services\ListingSellingOptions::pricedItem($item, $option) : null;
         $discountedPrice = $item ? $item->getEffectivePrice() : null;
         $discountDetails = $item ? $this->buildDiscountDetails($item) : null;
         $discountStatus = $discountDetails !== null ? 'active' : 'inactive';
@@ -68,6 +71,12 @@ class CartController extends Controller
             'user_id' => $cart->user_id,
             'item_id' => $cart->item_id,
             'quantity' => $cart->quantity,
+            'item_selling_option_id' => $cart->item_selling_option_id,
+            'selling_option_label' => $option?->catalogOption?->label,
+            'selling_option_available' => $option
+                ? $option->is_enabled && $option->catalogOption?->is_active && $item
+                    && \App\Services\ListingSellingOptions::available($item, $option) >= $cart->quantity
+                : ! $item?->stock_method,
             'price_snapshot' => $cart->price_snapshot,
             'discounted_price' => $discountedPrice,
             'discount_status' => $discountStatus,
@@ -77,6 +86,11 @@ class CartController extends Controller
         if ($item) {
             $itemData = $item->toArray();
             unset($itemData['active_discount_log']);
+            if ($option && $option->catalogOption) {
+                $itemData['weight'] = $option->catalogOption->delivery_weight_kg;
+                $itemData['metric'] = 'kg';
+                $itemData['item_quantity'] = \App\Services\ListingSellingOptions::available($item, $option);
+            }
             $itemData['item_images'] = $this->firstItemImageUrl($itemData['item_images'] ?? null);
             $data['item'] = $itemData;
         }
@@ -189,6 +203,7 @@ class CartController extends Controller
         $validator = Validator::make($request->all(), [
             'user_id' => 'sometimes|integer',
             'item_id' => 'required|exists:items,id',
+            'item_selling_option_id' => 'nullable|integer',
             'quantity' => 'nullable|integer|min:1',
             'status' => 'nullable|string|max:50',
         ]);
@@ -207,47 +222,58 @@ class CartController extends Controller
 
         $userId = $this->authUserId($request);
 
-        $item = Item::with('shop.agrivet:id,status')->find($request->item_id);
-        if (! $item || ! $item->shopAgrivetIsActive()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Item not found'
-            ], 404);
-        }
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $userId) {
+            $item = Item::with('shop.agrivet:id,status')->lockForUpdate()->find($request->item_id);
+            if (! $item || ! $item->shopAgrivetIsActive()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Item not found'
+                ], 404);
+            }
 
-        $existingCart = Cart::where('user_id', $userId)
-            ->where('item_id', $request->item_id)
-            ->where('status', 'active')
-            ->first();
+            $option = \App\Services\ListingSellingOptions::resolve($item, $request->item_selling_option_id);
+            $priced = \App\Services\ListingSellingOptions::pricedItem($item, $option);
+            $existingCart = Cart::where('user_id', $userId)
+                ->where('item_id', $request->item_id)
+                ->where('item_selling_option_id', $option?->id)
+                ->where('status', 'active')
+                ->first();
 
-        if ($existingCart) {
-            $existingCart->quantity += $request->quantity ?? 1;
-            $existingCart->price_snapshot = $item->getEffectivePrice();
-            $existingCart->save();
+            if ($option && (($existingCart?->quantity ?? 0) + ($request->quantity ?? 1))
+                > \App\Services\ListingSellingOptions::available($item, $option)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['quantity' => 'Insufficient stock for this option.']);
+            }
 
-            $existingCart->load($this->cartWith());
+            if ($existingCart) {
+                $existingCart->quantity += $request->quantity ?? 1;
+                $existingCart->price_snapshot = $priced->getEffectivePrice();
+                $existingCart->save();
+
+                $existingCart->load($this->cartWith());
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Cart item quantity updated successfully',
+                    'data' => $this->formatCart($existingCart)
+                ]);
+            }
+
+            $cart = Cart::create([
+                'user_id' => $userId,
+                'item_id' => $request->item_id,
+                'quantity' => $request->quantity ?? 1,
+                'item_selling_option_id' => $option?->id,
+                'price_snapshot' => $priced->getEffectivePrice(),
+                'status' => $request->status ?? 'active',
+                'created_at' => now(),
+            ]);
+
+            $cart->load($this->cartWith());
             return response()->json([
                 'success' => true,
-                'message' => 'Cart item quantity updated successfully',
-                'data' => $this->formatCart($existingCart)
-            ]);
-        }
-
-        $cart = Cart::create([
-            'user_id' => $userId,
-            'item_id' => $request->item_id,
-            'quantity' => $request->quantity ?? 1,
-            'price_snapshot' => $item->getEffectivePrice(),
-            'status' => $request->status ?? 'active',
-            'created_at' => now(),
-        ]);
-
-        $cart->load($this->cartWith());
-        return response()->json([
-            'success' => true,
-            'message' => 'Item added to cart successfully',
-            'data' => $this->formatCart($cart)
-        ], 201);
+                'message' => 'Item added to cart successfully',
+                'data' => $this->formatCart($cart)
+            ], 201);
+        });
     }
 
     public function update(Request $request, $id)
@@ -281,7 +307,12 @@ class CartController extends Controller
         if ($request->has('quantity')) {
             $item = Item::find($cart->item_id);
             if ($item) {
-                $cart->price_snapshot = $item->getEffectivePrice();
+                $option = \App\Services\ListingSellingOptions::resolve($item, $cart->item_selling_option_id);
+                if ($option && (! $cart->item_selling_option_id
+                    || $request->quantity > \App\Services\ListingSellingOptions::available($item, $option))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['quantity' => 'Select an available option with sufficient stock.']);
+                }
+                $cart->price_snapshot = \App\Services\ListingSellingOptions::pricedItem($item, $option)->getEffectivePrice();
             }
         }
 

@@ -331,6 +331,18 @@ export default function ProductShow({ auth, product, flash }) {
                     </div>
                 </div>
             )}
+            {!!product.selling_options?.length && (
+                <section className="mt-4 rounded-lg border bg-white p-4">
+                    <h2 className="font-semibold">Allowed Selling Options</h2>
+                    <ul className="mt-2 space-y-2">
+                        {product.selling_options.map(option => (
+                            <li key={option.id}>
+                                {option.label} · {option.amount_per_purchase} {option.amount_unit} · {option.delivery_weight_kg} kg packed · {option.is_active ? 'Active' : 'Inactive'}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </SuperAdminOrAdminLayout>
     )
 }
