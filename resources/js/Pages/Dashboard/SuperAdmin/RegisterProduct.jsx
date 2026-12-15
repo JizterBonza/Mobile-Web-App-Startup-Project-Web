@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
 import { useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, CheckCircle, Upload, Star } from 'lucide-react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -8,7 +9,7 @@ function getProductsBaseRoute(userType) {
     return '/dashboard/super-admin/products'
 }
 
-export default function SuperAdminRegisterProduct({ auth, categories = [], subCategories = [], authUser }) {
+export default function SuperAdminRegisterProduct({ auth, categories = [], subCategories = [], sellingOptionPresets = [], authUser }) {
     const productsBase = getProductsBaseRoute(auth?.user?.user_type)
 
     const [currentStep, setCurrentStep] = useState(1)
@@ -20,6 +21,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
     const [primaryPhotoIndex, setPrimaryPhotoIndex] = useState(0)
 
     const form = useForm({
+        selling_options: [],
         brand:               '',
         product_name:        '',
         category_id:         '',
@@ -133,6 +135,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
             return {
                 ...data,
                 images,
+                selling_options: JSON.stringify(data.selling_options),
                 primary_image_index: primaryPhotoIndex,
             }
         })
@@ -225,6 +228,9 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
             )}
 
             <form onSubmit={handleSubmit}>
+                {(currentStep === 1 || (currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')))) && (
+                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} />
+                )}
 
                 {/* ════════════════════════════════════════════════
                     STEP 1 — Product Information

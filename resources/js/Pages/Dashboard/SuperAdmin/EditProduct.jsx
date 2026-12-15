@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
 import { useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, Upload, Star } from 'lucide-react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -21,6 +22,8 @@ export default function SuperAdminEditProduct({
     product,
     categories = [],
     subCategories = [],
+    sellingOptionPresets = [],
+    assignedSellingOptions = [],
 }) {
     const productsBase = getProductsBaseRoute(auth?.user?.user_type)
 
@@ -30,6 +33,7 @@ export default function SuperAdminEditProduct({
     const [primaryPhotoIndex, setPrimaryPhotoIndex] = useState(product.primary_image_index ?? 0)
 
     const form = useForm({
+        selling_options: assignedSellingOptions,
         brand:               product.brand ?? '',
         product_name:        product.product_name ?? '',
         category_id:         product.category_id ? String(product.category_id) : '',
@@ -126,6 +130,7 @@ export default function SuperAdminEditProduct({
                 unit: data.unit,
                 description: data.description,
                 status: data.status,
+                selling_options: JSON.stringify(data.selling_options),
                 primary_image_index: primaryPhotoIndex,
             }
 
@@ -226,6 +231,9 @@ export default function SuperAdminEditProduct({
             )}
 
             <form onSubmit={handleSubmit}>
+                {(currentStep === 1 || (currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')))) && (
+                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} />
+                )}
 
                 {currentStep === 1 && (
                     <div className={stepCardClass}>

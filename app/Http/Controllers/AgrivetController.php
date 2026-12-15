@@ -885,7 +885,9 @@ class AgrivetController extends Controller
 
         $restockBlockedByItemId = ProductCatalog::restockBlockedFlagsForItems($shopItems);
 
-        $products = $shopItems->map(function ($item) use ($bundleCatalogById, $restockBlockedByItemId) {
+        $listingOptionsByItem = \App\Models\ItemSellingOption::whereIn('item_id', $shopItems->pluck('id'))
+            ->where('is_enabled', true)->with('catalogOption')->get()->groupBy('item_id');
+        $products = $shopItems->map(function ($item) use ($bundleCatalogById, $restockBlockedByItemId, $listingOptionsByItem) {
                 $images = $item->item_images ? json_decode($item->item_images, true) : [];
                 if (! empty($images)) {
                     $images = array_map(function ($image) {
@@ -907,6 +909,11 @@ class AgrivetController extends Controller
                     'brand' => $item->brand ?? '',
                     'item_description' => $item->item_description,
                     'item_price' => $item->item_price,
+                    'stock_method' => $item->stock_method,
+                    'shared_stock_quantity' => $item->shared_stock_quantity,
+                    'shared_reorder_level' => $item->shared_reorder_level,
+                    'shared_stock_unit' => $item->shared_stock_unit,
+                    'listing_options' => $listingOptionsByItem->get($item->id, collect()),
                     'discount_percent' => $item->discount_percent,
                     'discount_type' => $item->discount_type,
                     'discount_expires_at' => $item->discount_expires_at,
@@ -1066,7 +1073,10 @@ class AgrivetController extends Controller
             $listing['product_catalog_id'] = $catalog->id;
         }
 
-        DB::table('items')->insert($listing);
+        DB::transaction(function () use ($listing, $request) {
+            $itemId = DB::table('items')->insertGetId($listing);
+            \App\Services\ListingSellingOptions::configure(\App\Models\Item::findOrFail($itemId), $request);
+        });
 
         return redirect()->back()
             ->with('success', 'Product added to store successfully.');
@@ -1152,7 +1162,14 @@ class AgrivetController extends Controller
             }
         }
 
-        DB::table('items')->where('id', $itemId)->update($update);
+        DB::transaction(function () use ($itemId, $update, $request) {
+            $item = \App\Models\Item::lockForUpdate()->findOrFail($itemId);
+            if ($item->stock_method) {
+                unset($update['item_price'], $update['item_quantity'], $update['reorder_level']);
+            }
+            $item->forceFill($update)->save();
+            \App\Services\ListingSellingOptions::configure($item, $request);
+        });
 
         $response = redirect()->back();
 
@@ -1889,11 +1906,12 @@ class AgrivetController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function mapProductCatalogEntry(ProductCatalog $p): array
+    private function mapProductCatalogEntry(ProductCatalog $p, $sellingOptions = []): array
     {
         return [
             'id' => $p->id,
             'brand' => $p->brand,
+            'selling_options' => $sellingOptions,
             'product_name' => $p->product_name,
             'category_id' => $p->category_id,
             'category_name' => optional($p->category)->category_name,
@@ -1913,11 +1931,12 @@ class AgrivetController extends Controller
      */
     private function mapProductCatalogCollection(): array
     {
-        return ProductCatalog::approved()
-            ->with('category', 'subCategory')
-            ->orderBy('product_name')
-            ->get()
-            ->map(fn ($p) => $this->mapProductCatalogEntry($p))
+        $products = ProductCatalog::approved()->with('category', 'subCategory')->orderBy('product_name')->get();
+        $options = \App\Models\ProductCatalogSellingOption::whereIn('product_catalog_id', $products->modelKeys())
+            ->where('is_active', true)->orderBy('label')->get()->groupBy('product_catalog_id');
+
+        return $products
+            ->map(fn ($p) => $this->mapProductCatalogEntry($p, $options->get($p->id, collect())))
             ->values()
             ->all();
     }

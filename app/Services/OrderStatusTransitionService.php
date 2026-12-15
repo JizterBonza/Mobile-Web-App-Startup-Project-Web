@@ -115,6 +115,10 @@ class OrderStatusTransitionService
                 'order_status' => $toStatus->id,
             ])->save();
 
+            if ($this->statusKey($toName) === 'cancelled') {
+                ListingSellingOptions::restoreForCancellation((int) $leg->order_id, (int) $leg->shop_id);
+            }
+
             $wasReadyForDelivery = $fromStatus?->isReadyForDelivery() ?? false;
             if ($leg->rider_id === null && $wasReadyForDelivery !== $toStatus->isReadyForDelivery()) {
                 $this->broadcasts->dispatch(new RiderOrdersChanged, $leg->getConnectionName());

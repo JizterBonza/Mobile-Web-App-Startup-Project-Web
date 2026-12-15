@@ -1077,9 +1077,10 @@ class OrderController extends Controller
 
             // Order items
             'items' => 'required|array|min:1',
-            'items.*.cart_id' => 'required|exists:carts,id',
+            'items.*.cart_id' => 'required|distinct|exists:carts,id',
             'items.*.item_id' => 'required|exists:items,id',
             'items.*.shop_id' => 'required|exists:shops,id',
+            'items.*.item_selling_option_id' => 'nullable|integer',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price_at_purchase' => 'required|numeric|min:0',
         ]);
@@ -1124,12 +1125,14 @@ class OrderController extends Controller
         $response = DB::transaction(function () use ($data, $paymentMethod, $isCod, $user, $address) {
             MobileCheckoutSetting::ensureOrderingIsOpen();
 
+            $itemsById = Item::whereIn('id', array_column($data['items'], 'item_id'))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $cartIds = array_column($data['items'], 'cart_id');
-            $ownedCartCount = Cart::where('user_id', $user->id)
-                ->whereIn('id', $cartIds)
-                ->count();
+            $ownedCarts = Cart::where('user_id', $user->id)
+                ->where('status', 'active')->whereIn('id', $cartIds)
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-            if ($ownedCartCount !== count(array_unique($cartIds))) {
+            if ($ownedCarts->count() !== count($cartIds)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'One or more cart items do not belong to this user.',
@@ -1138,10 +1141,12 @@ class OrderController extends Controller
 
             // Check inventory availability inside transaction to prevent race conditions
             $lockedItems = [];
+            $shippingLines = [];
+            $reservedStock = [];
             $serverSubtotal = 0.0;
-            foreach ($data['items'] as $item) {
+            foreach ($data['items'] as $index => $item) {
                 // Lock the item row for update to prevent concurrent modifications
-                $itemModel = Item::lockForUpdate()->find($item['item_id']);
+                $itemModel = $itemsById->get($item['item_id']);
 
                 if (! $itemModel || ! $itemModel->shopAgrivetIsActive()) {
                     return response()->json([
@@ -1154,8 +1159,27 @@ class OrderController extends Controller
                 }
 
                 $orderedQuantity = (int) $item['quantity'];
-                $availableQuantity = $itemModel->item_quantity;
+                $cart = $ownedCarts->get($item['cart_id']);
+                if ((int) $cart->item_id !== (int) $itemModel->id || (int) $item['shop_id'] !== (int) $itemModel->shop_id) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['items' => 'The cart line does not match the requested listing.']);
+                }
+
+                $option = \App\Services\ListingSellingOptions::resolve($itemModel, $cart->item_selling_option_id, true);
+                if ($option && ! $cart->item_selling_option_id) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['items' => 'Select a selling option again before checkout.']);
+                }
+
+                $shared = $option && $itemModel->stock_method === 'shared';
+                $stockKey = $option && ! $shared ? 'option:' . $option->id : 'item:' . $itemModel->id;
+                $used = $reservedStock[$stockKey] ?? 0;
+                $perPurchase = $shared ? (int) round((float) $option->catalogOption->amount_per_purchase * 10000) : 1;
+                $balance = $shared ? (int) round((float) $itemModel->shared_stock_quantity * 10000)
+                    : ($option ? (int) $option->stock_quantity : (int) $itemModel->item_quantity);
+                $availableQuantity = $option && \App\Services\ListingSellingOptions::available($itemModel, $option) === 0
+                    ? 0 : intdiv(max(0, $balance - $used), $perPurchase);
                 $result = $availableQuantity - $orderedQuantity;
+                $reservedStock[$stockKey] = $used + $perPurchase * $orderedQuantity;
+                $pricedItem = \App\Services\ListingSellingOptions::pricedItem($itemModel, $option);
 
                 if ($result < 0) {
                     return response()->json([
@@ -1169,7 +1193,7 @@ class OrderController extends Controller
                     ], 400);
                 }
 
-                $serverUnitPrice = $itemModel->getEffectivePrice();
+                $serverUnitPrice = $pricedItem->getEffectivePrice();
                 $clientUnitPrice = (float) $item['price_at_purchase'];
                 if (abs($serverUnitPrice - $clientUnitPrice) > 0.01) {
                     return response()->json([
@@ -1184,15 +1208,19 @@ class OrderController extends Controller
                 $serverSubtotal += $serverUnitPrice * $orderedQuantity;
 
                 // Store locked item for later update
-                $originalPrice = $itemModel->getListPrice();
+                $originalPrice = $pricedItem->getListPrice();
                 $discountPercent = round($itemModel->getActiveDiscountPercent(), 2);
 
-                $lockedItems[$item['item_id']] = [
+                $shippingLines[$index] = ['unit_price' => $serverUnitPrice, 'weight_kg' => $option?->catalogOption->delivery_weight_kg];
+                $lockedItems[$index] = [
+                    'option' => $option,
+                    'shared' => $shared,
+                    'stock_used' => $perPurchase * $orderedQuantity,
                     'model' => $itemModel,
                     'ordered_quantity' => $orderedQuantity,
                     'unit_price' => $serverUnitPrice,
                     'original_price' => $originalPrice,
-                    'platform_fee_per_unit' => $itemModel->getPlatformFeePerUnit(),
+                    'platform_fee_per_unit' => $pricedItem->getPlatformFeePerUnit(),
                     'discount_percent_at_purchase' => $discountPercent,
                     'item_name_at_purchase' => $itemModel->item_name,
                 ];
@@ -1209,9 +1237,7 @@ class OrderController extends Controller
                 ], 422);
             }
 
-            $itemIds = array_column($data['items'], 'item_id');
-            $itemsById = Item::whereIn('id', $itemIds)->get()->keyBy('id');
-            $lineItems = $this->deliveryFeeService->buildLineItems($data['items'], $itemsById);
+            $lineItems = $this->deliveryFeeService->buildLineItems($data['items'], $itemsById, $shippingLines);
 
             $shopIds = array_values(array_unique(array_column($data['items'], 'shop_id')));
             $shops = Shop::whereIn('id', $shopIds)->get()->keyBy('id');
@@ -1329,8 +1355,10 @@ class OrderController extends Controller
 
             // Create order items and update item inventory
             if (isset($data['items']) && is_array($data['items'])) {
-                foreach ($data['items'] as $item) {
-                    $locked = $lockedItems[$item['item_id']] ?? null;
+                foreach ($data['items'] as $index => $item) {
+                    $locked = $lockedItems[$index];
+                    $option = $locked['option'];
+                    $catalogOption = $option?->catalogOption;
                     $unitPrice = $locked['unit_price']
                         ?? Item::find($item['item_id'])?->getEffectivePrice()
                         ?? (float) $item['price_at_purchase'];
@@ -1348,6 +1376,12 @@ class OrderController extends Controller
                         'item_id' => (int) $item['item_id'],
                         'shop_id' => (int) $item['shop_id'],
                         'item_name_at_purchase' => $itemName,
+                        'item_selling_option_id' => $option?->id,
+                        'selling_option_label_at_purchase' => $catalogOption?->label,
+                        'amount_per_purchase_snapshot' => $catalogOption?->amount_per_purchase,
+                        'amount_unit_snapshot' => $catalogOption?->amount_unit,
+                        'delivery_weight_kg_at_purchase' => $catalogOption?->delivery_weight_kg,
+                        'stock_method_at_purchase' => $option ? $locked['model']->stock_method : null,
                         'quantity' => $quantity,
                         'price_at_purchase' => (float) $unitPrice,
                         'original_price' => (float) $originalPrice,
@@ -1357,11 +1391,18 @@ class OrderController extends Controller
                     ]);
 
                     // Update item quantity and sold_count using locked item
-                    if (isset($lockedItems[$item['item_id']])) {
-                        $itemModel = $lockedItems[$item['item_id']]['model'];
-                        $orderedQuantity = $lockedItems[$item['item_id']]['ordered_quantity'];
-                        $itemModel->item_quantity -= $orderedQuantity;
-                        $itemModel->sold_count += $orderedQuantity;
+                    $itemModel = $locked['model'];
+                    if ($locked['shared']) {
+                        $itemModel->shared_stock_quantity -= $locked['stock_used'] / 10000;
+                    } elseif ($option) {
+                        $option->decrement('stock_quantity', $quantity);
+                    } else {
+                        $itemModel->item_quantity -= $quantity;
+                    }
+                    $itemModel->sold_count += $quantity;
+                    if ($option) {
+                        \App\Services\ListingSellingOptions::refreshListingSummary($itemModel);
+                    } else {
                         $itemModel->save();
                     }
                 }
@@ -1493,6 +1534,7 @@ class OrderController extends Controller
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:items,id',
             'items.*.shop_id' => 'required|exists:shops,id',
+            'items.*.item_selling_option_id' => 'nullable|integer',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price_at_purchase' => 'required|numeric|min:0',
         ]);
@@ -1524,9 +1566,15 @@ class OrderController extends Controller
         $itemIds = array_column($data['items'], 'item_id');
         $items = Item::whereIn('id', $itemIds)->get()->keyBy('id');
 
-        foreach ($data['items'] as $entry) {
+        $shippingLines = [];
+        foreach ($data['items'] as $index => $entry) {
             $itemModel = $items->get($entry['item_id']);
-            $unitPrice = $itemModel ? $itemModel->getEffectivePrice() : (float) $entry['price_at_purchase'];
+            if (! $itemModel || (int) $entry['shop_id'] !== (int) $itemModel->shop_id) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['items' => 'The requested shop does not match the listing.']);
+            }
+            $option = \App\Services\ListingSellingOptions::resolve($itemModel, $entry['item_selling_option_id'] ?? null);
+            $unitPrice = \App\Services\ListingSellingOptions::pricedItem($itemModel, $option)->getEffectivePrice();
+            $shippingLines[$index] = ['unit_price' => $unitPrice, 'weight_kg' => $option?->catalogOption->delivery_weight_kg];
 
             if ($itemModel && abs($unitPrice - (float) $entry['price_at_purchase']) > 0.01) {
                 return response()->json([
@@ -1539,7 +1587,7 @@ class OrderController extends Controller
             }
         }
 
-        $lineItems = $this->deliveryFeeService->buildLineItems($data['items'], $items);
+        $lineItems = $this->deliveryFeeService->buildLineItems($data['items'], $items, $shippingLines);
         $shopIds = array_values(array_unique(array_column($data['items'], 'shop_id')));
         $shops = Shop::whereIn('id', $shopIds)->get()->keyBy('id');
 
