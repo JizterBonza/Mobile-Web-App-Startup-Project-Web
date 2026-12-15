@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, router, useForm, usePage } from '@inertiajs/react'
-import { Calendar, Check, ChevronDown, Clock, Landmark, MapPin, Package, Pencil, Plus, Search, Star, X } from 'lucide-react'
+import { Calendar, Check, ChevronDown, Clock, MapPin, Package, Pencil, Plus, Search, Star, X } from 'lucide-react'
 import PinLocationMap from '../../Components/PinLocationMap'
 import OwnerManagerKlasmeytLayout from '../../Layouts/OwnerManagerKlasmeytLayout'
 import { storageUrl } from '../../utils/storageUrl'
@@ -1321,7 +1321,6 @@ export default function OwnerManagerFarm({ auth, farm, listings = [], catalog = 
     const isActive = farm?.status !== 'inactive'
     const ownerName = farm?.owner_name || auth.user.name
     const coverSrc = storageUrl(farm?.cover_url || farm?.banner_url)
-    const permitSrc = storageUrl(farm?.permit_url)
     const lat = farm?.latitude != null ? Number(farm.latitude) : null
     const lng = farm?.longitude != null ? Number(farm.longitude) : null
     const hasPin = lat != null && lng != null && !Number.isNaN(lat) && !Number.isNaN(lng)
@@ -1339,9 +1338,6 @@ export default function OwnerManagerFarm({ auth, farm, listings = [], catalog = 
         postal_code: farm?.postal_code || '',
         latitude: farm?.latitude != null ? String(farm.latitude) : '',
         longitude: farm?.longitude != null ? String(farm.longitude) : '',
-        bank_name: farm?.bank_name || '',
-        account_name: farm?.account_name || '',
-        account_number: farm?.account_number || '',
         operating_days: farm?.operating_days || '',
         opening_time: hours.opening,
         closing_time: hours.closing,
@@ -1384,9 +1380,6 @@ export default function OwnerManagerFarm({ auth, farm, listings = [], catalog = 
             postal_code: farm?.postal_code || '',
             latitude: farm?.latitude != null ? String(farm.latitude) : '',
             longitude: farm?.longitude != null ? String(farm.longitude) : '',
-            bank_name: farm?.bank_name || '',
-            account_name: farm?.account_name || '',
-            account_number: farm?.account_number || '',
             operating_days: days.join(', '),
             opening_time: nextHours.opening,
             closing_time: nextHours.closing,
@@ -1612,48 +1605,6 @@ export default function OwnerManagerFarm({ auth, farm, listings = [], catalog = 
                                         </div>
                                     </div>
                                 </section>
-
-                                <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-                                    <h2 className="mb-4 text-xl font-bold text-[#102059]">Bank Details</h2>
-                                    <div className="space-y-3">
-                                        {[
-                                            ['Bank Name', farm?.bank_name],
-                                            ['Account Name', farm?.account_name],
-                                            ['Account Number', farm?.account_number],
-                                        ].map(([label, value]) => (
-                                            <div key={label} className="flex items-start gap-3">
-                                                <Landmark className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#244693]" />
-                                                <div>
-                                                    <p className="mb-1 text-xs text-[#65676B]">{label}</p>
-                                                    <p className="text-sm font-semibold text-[#102059]">{value || '—'}</p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </section>
-
-                                <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-                                    <h2 className="mb-4 text-xl font-bold text-[#102059]">Business Permit</h2>
-                                    <div className="relative overflow-hidden rounded-lg border border-[#E5E7EB] bg-[#E5E7EB]">
-                                        {farm?.permit_is_pdf && permitSrc ? (
-                                            <div className="flex min-h-[140px] flex-col items-center justify-center gap-3 bg-[#F9FAFB] p-10">
-                                                <p className="text-sm font-semibold text-[#102059]">PDF document uploaded</p>
-                                                <a
-                                                    href={permitSrc}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-sm font-semibold text-[#244693] hover:underline"
-                                                >
-                                                    View business permit
-                                                </a>
-                                            </div>
-                                        ) : permitSrc ? (
-                                            <img src={permitSrc} alt="Business Permit" className="h-auto w-full object-cover" />
-                                        ) : (
-                                            <div className="min-h-[140px]" />
-                                        )}
-                                    </div>
-                                </section>
                             </div>
 
                             <div className="lg:col-span-6">
@@ -1854,48 +1805,6 @@ export default function OwnerManagerFarm({ auth, farm, listings = [], catalog = 
                                         onChange={(e) => form.setData('postal_code', e.target.value)}
                                         className={inputClass}
                                     />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-sm font-semibold text-[#102059]">Bank Details</label>
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                    <div>
-                                        <label className="mb-1 block text-xs text-[#65676B]" htmlFor="bank_name">
-                                            Bank Name
-                                        </label>
-                                        <input
-                                            id="bank_name"
-                                            type="text"
-                                            value={form.data.bank_name}
-                                            onChange={(e) => form.setData('bank_name', e.target.value)}
-                                            className={inputClass}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block text-xs text-[#65676B]" htmlFor="account_name">
-                                            Account Name
-                                        </label>
-                                        <input
-                                            id="account_name"
-                                            type="text"
-                                            value={form.data.account_name}
-                                            onChange={(e) => form.setData('account_name', e.target.value)}
-                                            className={inputClass}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block text-xs text-[#65676B]" htmlFor="account_number">
-                                            Account Number
-                                        </label>
-                                        <input
-                                            id="account_number"
-                                            type="text"
-                                            inputMode="numeric"
-                                            value={form.data.account_number}
-                                            onChange={(e) => form.setData('account_number', e.target.value.replace(/\D/g, ''))}
-                                            className={inputClass}
-                                        />
-                                    </div>
                                 </div>
                             </div>
                             <div>

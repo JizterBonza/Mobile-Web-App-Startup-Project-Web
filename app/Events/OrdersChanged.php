@@ -7,7 +7,7 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 
 class OrdersChanged implements ShouldBroadcastNow
 {
-    public function __construct(private array $channels) {}
+    public function __construct(private array $channels, private ?int $newOrderId = null) {}
 
     public function broadcastOn(): array
     {
@@ -21,6 +21,6 @@ class OrdersChanged implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [];
+        return $this->newOrderId === null ? [] : ['new_order_id' => $this->newOrderId];
     }
 }

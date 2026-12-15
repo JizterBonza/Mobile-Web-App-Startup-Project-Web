@@ -21,6 +21,8 @@ class Shop extends Model
      *
      * @var array<int, string>
      */
+    protected $hidden = ['permit_url', 'bank_name', 'account_name', 'account_number'];
+
     protected $fillable = [
         'agrivet_id',
         'zone_id',

@@ -40,7 +40,10 @@ class AppServiceProvider extends ServiceProvider
         OrderDetail::updated(function (OrderDetail $detail) {
             $orderId = Order::query()->where('order_detail_id', $detail->id)->value('id');
             if ($orderId) {
-                app(OrderRealtimeService::class)->shopOrder((int) $orderId);
+                app(OrderRealtimeService::class)->shopOrder(
+                    (int) $orderId,
+                    newlyVisible: $detail->wasChanged('payment_status') && $detail->payment_status === 'paid',
+                );
             }
         });
 

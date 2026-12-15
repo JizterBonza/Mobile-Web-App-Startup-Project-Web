@@ -24,7 +24,6 @@ trait EstablishesWebAuthSession
         $request->session()->put('user_id', Auth::id());
         $request->session()->put('login_time', now());
         $request->session()->put('last_activity', now());
-        $request->session()->put('session_timeout', now()->addHours(2));
 
         return redirect()->intended($user->getDashboardUrl());
     }

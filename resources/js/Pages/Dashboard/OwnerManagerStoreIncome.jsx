@@ -172,17 +172,8 @@ export default function OwnerManagerStoreIncome({
                                                 </p>
                                             </div>
 
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm text-[#6B7280] truncate">
-                                                    {income.method}
-                                                </p>
-                                                <p className="text-sm text-[#6B7280] mt-0.5 truncate">
-                                                    {income.account_number}
-                                                </p>
-                                            </div>
-
                                             <ChevronDown
-                                                className={`w-5 h-5 text-[#3F51B5] shrink-0 transition-transform ${
+                                                className={`ml-auto w-5 h-5 text-[#3F51B5] shrink-0 transition-transform ${
                                                     isExpanded ? 'rotate-180' : ''
                                                 }`}
                                             />
@@ -190,21 +181,13 @@ export default function OwnerManagerStoreIncome({
 
                                         {isExpanded && (
                                             <div className="px-4 pb-4 pt-1 border-t border-[#E5E7EB] bg-white">
-                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                                     <div>
                                                         <p className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider">
                                                             Amount
                                                         </p>
                                                         <p className="text-[#102059] mt-1 font-semibold">
                                                             {formatAmount(income.amount)}
-                                                        </p>
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider">
-                                                            Destination
-                                                        </p>
-                                                        <p className="text-[#102059] mt-1">
-                                                            {income.method}
                                                         </p>
                                                     </div>
                                                     <div>

@@ -39,8 +39,6 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
     const [isReactivating, setIsReactivating] = useState(false)
     const [operatingDays, setOperatingDays] = useState([])
     const [storeImagePreview, setStoreImagePreview] = useState(null)
-    const [permitImagePreview, setPermitImagePreview] = useState(null)
-    const [permitIsPdf, setPermitIsPdf] = useState(false)
     const [formError, setFormError] = useState('')
 
     const addForm = useForm({
@@ -59,11 +57,7 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
         half_day_opening: '',
         half_day_closing: '',
         store_image: null,
-        permit_image: null,
         shop_status: 'active',
-        bank_name: '',
-        account_name: '',
-        account_number: '',
     })
 
     const zonesForMap = useMemo(
@@ -89,8 +83,6 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
         addForm.clearErrors()
         setOperatingDays([])
         setStoreImagePreview(null)
-        setPermitImagePreview(null)
-        setPermitIsPdf(false)
         setFormError('')
     }
 
@@ -122,21 +114,6 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
         reader.readAsDataURL(file)
     }
 
-    const handlePermitImageUpload = (e) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-        addForm.setData('permit_image', file)
-        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
-        setPermitIsPdf(isPdf)
-        if (isPdf) {
-            setPermitImagePreview(null)
-            return
-        }
-        const reader = new FileReader()
-        reader.onloadend = () => setPermitImagePreview(reader.result)
-        reader.readAsDataURL(file)
-    }
-
     const handleAddShop = (e) => {
         e.preventDefault()
         if (!agrivet) return
@@ -145,8 +122,8 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
             setFormError('Please select at least one operating day for your store.')
             return
         }
-        if (!addForm.data.store_image || !addForm.data.permit_image) {
-            setFormError('Please upload both store photo and business permit.')
+        if (!addForm.data.store_image) {
+            setFormError('Please upload a store photo.')
             return
         }
         if (!addForm.data.opening_time || !addForm.data.closing_time) {
@@ -924,48 +901,6 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
 
                                 <div>
                                     <label className="block text-sm font-semibold text-[#102059] mb-2">
-                                        Bank Details <span className="text-[#6B7280] font-normal">(optional)</span>
-                                    </label>
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div>
-                                            <label className="block text-xs text-[#65676B] mb-1">Bank Name</label>
-                                            <input
-                                                type="text"
-                                                className={inputClass}
-                                                value={addForm.data.bank_name}
-                                                onChange={(e) => addForm.setData('bank_name', e.target.value)}
-                                                placeholder="e.g. BDO, BPI"
-                                            />
-                                            <FieldError message={addForm.errors.bank_name} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-[#65676B] mb-1">Account Name</label>
-                                            <input
-                                                type="text"
-                                                className={inputClass}
-                                                value={addForm.data.account_name}
-                                                onChange={(e) => addForm.setData('account_name', e.target.value)}
-                                                placeholder="Account holder name"
-                                            />
-                                            <FieldError message={addForm.errors.account_name} />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-[#65676B] mb-1">Account Number</label>
-                                            <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                className={inputClass}
-                                                value={addForm.data.account_number}
-                                                onChange={(e) => addForm.setData('account_number', e.target.value.replace(/\D/g, ''))}
-                                                placeholder="Account number"
-                                            />
-                                            <FieldError message={addForm.errors.account_number} />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold text-[#102059] mb-2">
                                         Store front photo <span className="text-[#E20E28]">*</span>
                                     </label>
                                     <input
@@ -997,46 +932,6 @@ export default function OwnerManagerStores({ auth, agrivet, shops = [], zones = 
                                         )}
                                     </label>
                                     <FieldError message={addForm.errors.store_image} />
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-semibold text-[#102059] mb-2">
-                                        Business permit <span className="text-[#E20E28]">*</span>
-                                    </label>
-                                    <input
-                                        id="om_add_permit_image"
-                                        type="file"
-                                        accept="image/*,.pdf"
-                                        className="hidden"
-                                        onChange={handlePermitImageUpload}
-                                    />
-                                    <label
-                                        htmlFor="om_add_permit_image"
-                                        className="block rounded-lg border border-dashed border-[#E5E7EB] bg-[#F8F9FB] p-6 text-center cursor-pointer hover:border-[#102059] transition-colors"
-                                    >
-                                        {permitIsPdf ? (
-                                            <div>
-                                                <p className="text-sm font-semibold text-[#102059] mb-1">PDF selected</p>
-                                                <p className="text-xs text-[#6B7280]">Click to change file</p>
-                                            </div>
-                                        ) : permitImagePreview ? (
-                                            <div>
-                                                <img
-                                                    src={permitImagePreview}
-                                                    alt="Permit preview"
-                                                    className="mx-auto mb-3 max-h-64 rounded-lg"
-                                                />
-                                                <p className="text-xs text-[#6B7280]">Click to change file</p>
-                                            </div>
-                                        ) : (
-                                            <div>
-                                                <Upload className="mx-auto mb-2 text-[#6B7280]" size={40} />
-                                                <p className="text-sm text-[#102059] mb-1">Upload permit</p>
-                                                <p className="text-xs text-[#6B7280]">PNG, JPG, PDF up to 10MB</p>
-                                            </div>
-                                        )}
-                                    </label>
-                                    <FieldError message={addForm.errors.permit_image} />
                                 </div>
                             </div>
                             <div className="sticky bottom-0 bg-white border-t border-[#E5E7EB] px-6 py-4 flex items-center justify-end gap-3">

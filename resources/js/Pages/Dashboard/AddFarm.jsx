@@ -23,16 +23,13 @@ function AddFarmShell({ auth, title, children }) {
 export default function AddFarm({ auth, zones = [], flash }) {
     const [currentStep, setCurrentStep] = useState(1)
     const [storeImagePreview, setStoreImagePreview] = useState(null)
-    const [permitImagePreview, setPermitImagePreview] = useState(null)
     const [logoPreview, setLogoPreview] = useState(null)
     const [bannerPreview, setBannerPreview] = useState(null)
-    const [permitIsPdf, setPermitIsPdf] = useState(false)
     const [errorMessage, setErrorMessage] = useState(null)
     const [errorTitle, setErrorTitle] = useState('Required')
     const [operatingDays, setOperatingDays] = useState([])
     const isSubmittingRef = useRef(false)
     const coverFileRef = useRef(null)
-    const permitFileRef = useRef(null)
     const logoFileRef = useRef(null)
     const bannerFileRef = useRef(null)
 
@@ -69,7 +66,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
         farm_lat: '',
         farm_long: '',
         cover_image: null,
-        permit_image: null,
         operating_days: '',
     })
 
@@ -82,7 +78,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
 
     const rememberFile = (field, file) => {
         if (field === 'cover_image') coverFileRef.current = file
-        if (field === 'permit_image') permitFileRef.current = file
         if (field === 'logo') logoFileRef.current = file
         if (field === 'banner') bannerFileRef.current = file
     }
@@ -90,7 +85,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
     const chosenFile = (field) => {
         const stored = {
             cover_image: coverFileRef.current,
-            permit_image: permitFileRef.current,
             logo: logoFileRef.current,
             banner: bannerFileRef.current,
         }[field]
@@ -105,23 +99,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
             form.setData('cover_image', file)
             const reader = new FileReader()
             reader.onloadend = () => setStoreImagePreview(reader.result)
-            reader.readAsDataURL(file)
-        }
-    }
-
-    const handlePermitImageUpload = (e) => {
-        const file = e.target.files?.[0]
-        if (file) {
-            rememberFile('permit_image', file)
-            form.setData('permit_image', file)
-            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
-            setPermitIsPdf(isPdf)
-            if (isPdf) {
-                setPermitImagePreview(null)
-                return
-            }
-            const reader = new FileReader()
-            reader.onloadend = () => setPermitImagePreview(reader.result)
             reader.readAsDataURL(file)
         }
     }
@@ -147,7 +124,7 @@ export default function AddFarm({ auth, zones = [], flash }) {
         const hit = (names) => keys.some((key) => names.includes(key))
         if (hit(['first_name', 'middle_name', 'last_name', 'email', 'password', 'password_confirmation', 'phone_number'])) return 1
         if (hit(['farm_name', 'description', 'logo', 'banner'])) return 2
-        if (hit(['street', 'barangay', 'city', 'province', 'zip_code', 'farm_lat', 'farm_long', 'opening_time', 'closing_time', 'operating_days', 'cover_image', 'permit_image'])) return 3
+        if (hit(['street', 'barangay', 'city', 'province', 'zip_code', 'farm_lat', 'farm_long', 'opening_time', 'closing_time', 'operating_days', 'cover_image'])) return 3
         return 4
     }
 
@@ -159,13 +136,12 @@ export default function AddFarm({ auth, zones = [], flash }) {
         return 'Registration could not be submitted. Please check the highlighted fields.'
     }
 
-    const fileProblem = (file, label, { allowPdf = false } = {}) => {
+    const fileProblem = (file, label) => {
         if (!file) return `Upload the ${label} before submitting.`
         const name = file.name || ''
         const type = file.type || ''
         const image = /^image\/(jpeg|png|webp)$/.test(type) || /\.(jpe?g|png|webp)$/i.test(name)
-        const pdf = allowPdf && (type === 'application/pdf' || /\.pdf$/i.test(name))
-        if (!image && !pdf) return `${label} must be a JPG, PNG, or WEBP${allowPdf ? ' (PDF is also allowed)' : ''}.`
+        if (!image) return `${label} must be a JPG, PNG, or WEBP.`
         if (file.size > 10 * 1024 * 1024) return `${label} must be 10MB or smaller.`
         return null
     }
@@ -181,7 +157,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
         }
 
         const cover = chosenFile('cover_image')
-        const permit = chosenFile('permit_image')
         const required = [
             [1, form.data.first_name.trim(), 'Enter the owner first name.'],
             [1, form.data.last_name.trim(), 'Enter the owner last name.'],
@@ -225,11 +200,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
             showFormError('Required', coverProblem, 3)
             return
         }
-        const permitProblem = fileProblem(permit, 'business permit', { allowPdf: true })
-        if (permitProblem) {
-            showFormError('Required', permitProblem, 3)
-            return
-        }
 
         isSubmittingRef.current = true
         const daysSorted = [...operatingDays].sort((a, b) => FULL_DAYS.indexOf(a) - FULL_DAYS.indexOf(b))
@@ -240,7 +210,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
             ...data,
             operating_days: daysSorted.join(', '),
             cover_image: cover,
-            permit_image: permit,
             logo: chosenFile('logo'),
             banner: chosenFile('banner'),
         }))
@@ -266,9 +235,9 @@ export default function AddFarm({ auth, zones = [], flash }) {
         setErrorTitle('Required')
 
         if (currentStep === 3) {
-            if (!chosenFile('cover_image') || !chosenFile('permit_image')) {
+            if (!chosenFile('cover_image')) {
                 setErrorTitle('Required')
-                setErrorMessage('Please upload both farm photo and business permit before proceeding.')
+                setErrorMessage('Please upload a farm photo before proceeding.')
                 window.scrollTo({ top: 0, behavior: 'smooth' })
                 return
             }
@@ -910,47 +879,6 @@ export default function AddFarm({ auth, zones = [], flash }) {
                                                 <p className="mt-1 text-xs text-red-600">{form.errors.cover_image}</p>
                                             )}
                                         </div>
-
-                                        <div>
-                                            <label className="mb-2 block text-xs text-[#6B7280]" htmlFor="permit_image">
-                                                Business permit <span className="text-[#E20E28]">*</span>
-                                            </label>
-                                            <div className="cursor-pointer rounded-lg border-2 border-dashed border-[#E5E7EB] bg-[#F8F9FB] p-8 text-center transition-colors hover:border-[#244693]">
-                                                <input
-                                                    id="permit_image"
-                                                    type="file"
-                                                    accept="image/*,.pdf"
-                                                    className="hidden"
-                                                    onChange={handlePermitImageUpload}
-                                                />
-                                                <label htmlFor="permit_image" className="cursor-pointer">
-                                                    {permitIsPdf ? (
-                                                        <div>
-                                                            <p className="mb-2 text-sm font-semibold text-[#102059]">PDF selected</p>
-                                                            <p className="text-xs text-[#6B7280]">Click to change file</p>
-                                                        </div>
-                                                    ) : permitImagePreview ? (
-                                                        <div>
-                                                            <img
-                                                                src={permitImagePreview}
-                                                                alt="Permit preview"
-                                                                className="mx-auto mb-4 max-h-64 rounded-lg"
-                                                            />
-                                                            <p className="text-xs text-[#6B7280]">Click to change file</p>
-                                                        </div>
-                                                    ) : (
-                                                        <div>
-                                                            <Upload className="mx-auto mb-3 h-10 w-10 text-[#9CA3AF]" />
-                                                            <p className="mb-1 text-sm text-[#6B7280]">Upload permit</p>
-                                                            <p className="text-xs text-[#9CA3AF]">PNG, JPG, PDF up to 10MB</p>
-                                                        </div>
-                                                    )}
-                                                </label>
-                                            </div>
-                                            {form.errors.permit_image && (
-                                                <p className="mt-1 text-xs text-red-600">{form.errors.permit_image}</p>
-                                            )}
-                                        </div>
                                     </div>
                                 </div>
                             )}
@@ -1035,8 +963,7 @@ export default function AddFarm({ auth, zones = [], flash }) {
                                                 <div>
                                                     <p className="mb-1 text-xs text-[#9CA3AF]">Photos</p>
                                                     <p className="text-sm text-[#102059]">
-                                                        Farm photo: {storeImagePreview ? '✓' : '—'} · Permit:{' '}
-                                                        {permitImagePreview || permitIsPdf ? '✓' : '—'}
+                                                        Farm photo: {storeImagePreview ? '✓' : '—'}
                                                     </p>
                                                 </div>
                                             </div>

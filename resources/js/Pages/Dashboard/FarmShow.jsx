@@ -94,7 +94,6 @@ export default function FarmShow({ auth, farm }) {
                     <Detail label="Email" value={farm?.email} />
                     <Detail label="Operating days" value={farm?.operating_days} />
                     <Detail label="Operating hours" value={farm?.operating_hours} />
-                    <Detail label="Business permits" value={farm?.permits} />
                 </div>
             </div>
 

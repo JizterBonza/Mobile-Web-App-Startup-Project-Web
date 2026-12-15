@@ -3,9 +3,13 @@
 namespace Tests\Unit;
 
 use App\Models\OrderItem;
+use App\Models\Payout;
+use App\Models\Shop;
 use App\Services\PayoutInstructionService;
 use App\Services\ShopWalletService;
 use App\Support\BankBicDirectory;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -71,5 +75,43 @@ class PayoutInstructionServiceTest extends TestCase
             'account_name' => 'Unknown Holder',
             'bank_name' => 'Unknown Bank XYZ',
         ]);
+    }
+
+    public function test_eligible_shop_without_bank_details_gets_a_pending_payout(): void
+    {
+        Schema::create('users', fn (Blueprint $table) => $table->id());
+        Schema::create('shops', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('wallet_balance', 12, 2);
+            $table->timestamps();
+        });
+
+        $migration = require database_path('migrations/2026_08_19_000001_create_payouts_table.php');
+        $migration->up();
+
+        $shop = new Shop();
+        $shop->wallet_balance = 25;
+        $shop->save();
+
+        $wallets = $this->createMock(ShopWalletService::class);
+        $wallets->method('payoutEligible')->willReturn(true);
+        $wallets->expects($this->once())->method('coverSalesForPayout');
+        $wallets->expects($this->once())->method('debitForPayout')->willReturnCallback(
+            function (Shop $shop): void {
+                Shop::query()->whereKey($shop->id)->update(['wallet_balance' => 0]);
+            }
+        );
+
+        $service = new PayoutInstructionService($wallets);
+        $result = $service->disbursements();
+        $payout = Payout::query()->sole();
+
+        $this->assertSame([], $result['skipped']);
+        $this->assertSame([], $result['ready']);
+        $this->assertSame($payout->reference_number, $result['pending'][0]['reference_number']);
+        $this->assertSame('25.00', $payout->amount);
+        $this->assertSame(Payout::STATUS_PENDING, $payout->status);
+        $this->assertNull($payout->payload['destination_account']);
+        $this->assertSame([], $service->disbursements()['pending']);
     }
 }

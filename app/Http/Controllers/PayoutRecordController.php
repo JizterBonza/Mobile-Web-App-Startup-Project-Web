@@ -121,13 +121,15 @@ class PayoutRecordController extends Controller
         $result = $this->payouts->disbursements($shopIds);
         [$flashKey, $message] = $this->manualPayoutFlash($result);
 
+        $created = array_merge($result['ready'], $result['pending'] ?? []);
+
         ActivityLog::log('created', 'Manual payout run from payout records', null, null, [
             'shop_ids' => $shopIds,
-            'created' => count($result['ready']),
+            'created' => count($created),
             'skipped' => count($result['skipped']),
             'references' => array_values(array_filter(array_map(
                 fn (array $payload) => $payload['reference_number'] ?? null,
-                $result['ready']
+                $created
             ))),
         ]);
 
@@ -171,28 +173,33 @@ class PayoutRecordController extends Controller
     }
 
     /**
-     * @param  array{ready: array<int, array<string, mixed>>, skipped: array<int, array<string, mixed>>}  $result
+     * @param  array{ready: array<int, array<string, mixed>>, pending?: array<int, array<string, mixed>>, skipped: array<int, array<string, mixed>>}  $result
      * @return array{0: string, 1: string}
      */
     private function manualPayoutFlash(array $result): array
     {
-        $readyCount = count($result['ready']);
+        $pendingCount = count($result['pending'] ?? []);
+        $createdCount = count($result['ready']) + $pendingCount;
         $skipped = $result['skipped'];
         $skippedCount = count($skipped);
 
-        if ($readyCount === 0 && $skippedCount === 0) {
+        if ($createdCount === 0 && $skippedCount === 0) {
             return ['error', 'No shops have a payable wallet balance.'];
         }
 
         $skippedSummary = $this->skippedPayoutSummary($skipped);
 
-        if ($readyCount === 0) {
+        if ($createdCount === 0) {
             return ['error', $skippedSummary];
         }
 
-        $summary = $readyCount === 1
+        $summary = $createdCount === 1
             ? 'Created 1 payout.'
-            : "Created {$readyCount} payouts.";
+            : "Created {$createdCount} payouts.";
+
+        if ($pendingCount > 0) {
+            $summary .= " {$pendingCount} awaiting manual settlement.";
+        }
 
         if ($skippedSummary !== '') {
             $summary .= ' '.$skippedSummary;

@@ -419,7 +419,7 @@ class UserController extends Controller
             && ! $user->organizationAllowsAccess()
         ) {
             return redirect()->back()
-                ->withErrors(['status' => 'This account stays inactive while its Agrivet is inactive.']);
+                ->withErrors(['status' => 'This account stays inactive while its business is inactive.']);
         }
 
         $request->validate([

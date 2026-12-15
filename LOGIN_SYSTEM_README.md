@@ -13,7 +13,6 @@ A complete authentication system has been implemented for the Agrify Connect Lar
 - **Protected Routes** - Dashboard requires authentication
 - **Advanced Session Management** - Enhanced session handling with:
   - Session timeout (2 hours)
-  - Activity-based session validation
   - Automatic session cleanup on logout
   - Session status monitoring
   - Real-time session validation
@@ -110,9 +109,8 @@ npm run dev
 
 5. **Test Session Management**:
    - Login and check the dashboard for session information
-   - Session details are displayed including login time, last activity, and timeout
+   - Session details are displayed including login time and last activity
    - Session is automatically validated every 5 minutes
-   - Try waiting for session timeout or inactivity to test automatic logout
 
 ## Security Features
 
@@ -121,30 +119,24 @@ npm run dev
 - **Enhanced Session Security** - Advanced session management with:
   - Session ID regeneration on login/logout
   - Complete session data cleanup on logout
-  - Session timeout enforcement (2 hours)
-  - Activity-based session validation
-  - Automatic session invalidation on timeout
 - **Input Validation** - Server-side validation for all inputs
 - **SQL Injection Protection** - Using Eloquent ORM prevents SQL injection
 
 ## Session Management Details
 
 ### Session Lifecycle
-1. **Login**: Session is created with timeout and activity tracking
+1. **Login**: Session is created with activity tracking
 2. **Activity**: Last activity timestamp is updated on each request
-3. **Validation**: Sessions are checked for timeout and inactivity
+3. **Validation**: Laravel checks whether the user has an authenticated session
 4. **Logout**: Complete session destruction and cleanup
 
 ### Session Data Stored
 - `user_id` - Associated user ID
 - `login_time` - When the user logged in
 - `last_activity` - Last user activity timestamp
-- `session_timeout` - When the session expires
 
 ### Session Validation
-- **Timeout Check**: Sessions expire after 2 hours
-- **Activity Check**: Sessions expire after 2 hours of inactivity
-- **Automatic Cleanup**: Expired sessions are automatically cleared
+- **Session retention**: Laravel retains idle sessions for 400 days by default. Deployments can set `SESSION_LIFETIME` in minutes.
 - **Real-time Monitoring**: Dashboard shows session status and information
 
 ### New Routes Added
