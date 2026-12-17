@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Plus, Search, Tag, Pencil, Power, Trash2 } from 'lucide-react'
+import { ArrowLeft, Plus, Search, Tag, Pencil, Trash2 } from 'lucide-react'
 import { PackedDeliveryWeight } from '../../../Components/CatalogSellingOptions'
 import { Link, router, useForm } from '@inertiajs/react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -245,7 +245,7 @@ export default function SellingOptions({ auth, options, base, flash }) {
                             title={option.catalog_options_count ? 'Deactivate' : 'Delete'}
                             aria-label={`${option.catalog_options_count ? 'Deactivate' : 'Delete'} ${option.label}`}
                           >
-                            {option.catalog_options_count ? <Power className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
