@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react'
-import { ArrowLeft, Plus } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Plus, Search, Tag, Pencil, Power, Trash2 } from 'lucide-react'
 import { PackedDeliveryWeight } from '../../../Components/CatalogSellingOptions'
 import { Link, router, useForm } from '@inertiajs/react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -19,6 +19,36 @@ export default function SellingOptions({ auth, options, base, flash }) {
     const [editing, setEditing] = useState(null)
     const form = useForm(empty)
     const dialog = useRef(null)
+
+    const [searchQuery, setSearchQuery] = useState('')
+    const [statusFilter, setStatusFilter] = useState('All')
+    const [itemsPerPage, setItemsPerPage] = useState(10)
+    const [page, setCurrentPage] = useState(1)
+
+    const filtered = useMemo(() => {
+      const q = searchQuery.trim().toLowerCase()
+      return options.filter(option => {
+        const matchSearch = !q || option.label.toLowerCase().includes(q) || (`#${option.id}`).includes(q)
+        const matchStatus = statusFilter === 'All' || (option.is_active ? 'active' : 'inactive') === statusFilter.toLowerCase()
+        return matchSearch && matchStatus
+      })
+    }, [options, searchQuery, statusFilter])
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage))
+    const currentPage = Math.min(page, totalPages)
+    const startIndex = (currentPage - 1) * itemsPerPage
+    const displayed  = filtered.slice(startIndex, startIndex + itemsPerPage)
+
+    useEffect(() => setCurrentPage(1), [searchQuery, statusFilter, itemsPerPage])
+
+    const filterClass = 'text-sm border border-[#E5E7EB] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent px-4 py-2 bg-white'
+
+    function removeOption(option) {
+        const action = option.catalog_options_count ? 'Deactivate' : 'Delete'
+        if (window.confirm(action + ' ' + option.label + '?')) {
+            router.delete(base + '/' + option.id, { preserveScroll: true })
+        }
+    }
 
     function choose(option) {
         setEditing(option?.id ?? null)
@@ -54,10 +84,12 @@ export default function SellingOptions({ auth, options, base, flash }) {
             <header className="mb-6">
                 <h1 className="mb-1 text-2xl font-semibold text-[#102059]">Selling Options</h1>
                 <p className="text-sm text-[#6B7280]">Manage the selling options available in the product catalog.</p>
+                <div className="mt-4">
                 <button type="button" onClick={() => choose(null)}
-                    className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#102059] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#244693]">
-                    <Plus className="h-4 w-4" /> Add Selling Option
-                </button>
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#102059] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#244693]">
+                        <Plus className="h-4 w-4" /> Add Selling Option
+                    </button>
+            </div>
             </header>
             <dialog ref={dialog} aria-labelledby="selling-option-dialog-title"
                 onCancel={event => { if (form.processing) event.preventDefault() }}
@@ -119,30 +151,138 @@ export default function SellingOptions({ auth, options, base, flash }) {
                     </form>
                 </div>
             </dialog>
-            <ul className="divide-y rounded-lg border bg-white">
-                {options.map(option => (
-                    <li key={option.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                        <div>
-                            <strong>{option.label}</strong>
-                            <p>{option.is_active ? 'Active' : 'Inactive'} / {option.catalog_options_count} products</p>
-                            {option.amount_per_purchase && <p>{option.amount_per_purchase} {option.amount_unit}</p>}
-                            {option.delivery_weight_kg && <p>{option.delivery_weight_kg} kg packed</p>}
+            {/* Filters */}
+            <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="relative max-w-md flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" />
+                <input
+                  type="search" aria-label="Search selling options by name or ID"
+                  placeholder="Search by name or ID..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2 pl-10 pr-4 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#102059]"
+                />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <select aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={filterClass}>
+                  <option value="All">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+                <select aria-label="Selling options per page" value={itemsPerPage} onChange={e => setItemsPerPage(Number(e.target.value))} className={filterClass}>
+                  <option value={5}>Show 5</option>
+                  <option value={10}>Show 10</option>
+                  <option value={25}>Show 25</option>
+                  <option value={50}>Show 50</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Selling option list */}
+            <div className="rounded-lg border border-[#E5E7EB] bg-white">
+              <div className="divide-y divide-[#E5E7EB]">
+                {displayed.length > 0 ? displayed.map(option => (
+                  <div key={option.id} className="px-6 py-4 transition-colors hover:bg-[#F8F9FB]">
+                    <div className="flex items-center gap-4">
+                      {/* Icon */}
+                      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#F0F2F5]">
+                        <Tag className="h-5 w-5 text-[#9CA3AF]" />
+                      </div>
+
+                      {/* Info */}
+                      <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_100px_100px_160px_80px]">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#102059]">{option.label}</p>
+                          <p className="break-words text-xs text-[#6B7280]">
+                            {[
+                              option.amount_per_purchase && `${Number(option.amount_per_purchase)} ${option.amount_unit || ''}`,
+                              option.delivery_weight_kg && `${Number(option.delivery_weight_kg)} kg packed`,
+                            ].filter(Boolean).join(' · ') || '—'}
+                          </p>
                         </div>
-                        <div className="flex gap-4">
-                            <button type="button" onClick={() => choose(option)}>Edit</button>
-                            {(!option.catalog_options_count || option.is_active) && (
-                                <button type="button" className="text-red-700" onClick={() => {
-                                    const action = option.catalog_options_count ? 'Deactivate' : 'Delete'
-                                    if (window.confirm(action + ' ' + option.label + '?')) {
-                                        router.delete(base + '/' + option.id, { preserveScroll: true })
-                                    }
-                                }}>{option.catalog_options_count ? 'Deactivate' : 'Delete'}</button>
-                            )}
+                        <div className="flex items-center">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">Products</p>
+                            <p className="mt-0.5 text-xs text-[#102059]">{option.catalog_options_count}</p>
+                          </div>
                         </div>
-                    </li>
-                ))}
-                {!options.length && <li className="p-4">No selling options yet.</li>}
-            </ul>
+                        <div className="flex items-center">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">ID</p>
+                            <p className="mt-0.5 font-mono text-xs text-[#9CA3AF]">#{option.id}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">Added</p>
+                            <p className="mt-0.5 text-xs text-[#102059]">{option.created_at ? new Date(option.created_at).toLocaleDateString() : '—'}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center">
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            option.is_active ? 'bg-[#00C950]/10 text-[#00C950]' : 'bg-[#F3F4F6] text-[#6B7280]'
+                          }`}>
+                            {option.is_active ? 'Active' : 'Inactive'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex w-[72px] flex-shrink-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => choose(option)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#6B7280] transition-colors hover:border-[#102059] hover:text-[#102059]"
+                          title="Edit" aria-label={`Edit ${option.label}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        {(!option.catalog_options_count || option.is_active) && (
+                          <button
+                            type="button"
+                            onClick={() => removeOption(option)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#6B7280] transition-colors hover:border-[#E20E28] hover:text-[#E20E28]"
+                            title={option.catalog_options_count ? 'Deactivate' : 'Delete'}
+                            aria-label={`${option.catalog_options_count ? 'Deactivate' : 'Delete'} ${option.label}`}
+                          >
+                            {option.catalog_options_count ? <Power className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )) : (
+                  <div className="py-16 text-center">
+                    <Tag className="mx-auto mb-3 h-10 w-10 text-[#E5E7EB]" />
+                    <p className="text-sm text-[#9CA3AF]">No selling options found.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Pagination */}
+            <div className="mt-4 rounded-lg border border-[#E5E7EB] bg-white px-6 py-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#6B7280]">
+                  Showing <span className="font-semibold text-[#102059]">
+                    {filtered.length === 0 ? '0' : `${startIndex + 1}–${Math.min(startIndex + itemsPerPage, filtered.length)}`}
+                  </span> of <span className="font-semibold text-[#102059]">{filtered.length}</span> selling options
+                </p>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button type="button" disabled={currentPage === 1} onClick={() => setCurrentPage(currentPage - 1)}
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#65676B] transition-colors hover:bg-[#F0F2F5] disabled:cursor-not-allowed disabled:opacity-50">
+                      Previous
+                    </button>
+                    <span className="text-xs text-[#6B7280]">Page {currentPage} of {totalPages}</span>
+                    <button type="button" disabled={currentPage === totalPages} onClick={() => setCurrentPage(currentPage + 1)}
+                      className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#244693] transition-colors hover:bg-[#F0F2F5] disabled:cursor-not-allowed disabled:opacity-50">
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
         </SuperAdminOrAdminLayout>
     )
 }
