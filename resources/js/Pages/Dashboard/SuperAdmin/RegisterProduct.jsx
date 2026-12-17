@@ -228,8 +228,8 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
             )}
 
             <form onSubmit={handleSubmit}>
-                {(currentStep === 1 || (currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')))) && (
-                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} />
+                {currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')) && (
+                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} labelClass={labelClass} inputClass={`${inputClass} font-normal text-[#102059]`} />
                 )}
 
                 {/* ════════════════════════════════════════════════
@@ -336,6 +336,8 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
                                 />
                                 {form.errors.description && <p className="mt-1 text-xs text-[#E20E28]">{form.errors.description}</p>}
                             </div>
+
+                            <CatalogSellingOptions presets={sellingOptionPresets} form={form} labelClass={labelClass} inputClass={`${inputClass} font-normal text-[#102059]`} />
 
                             {/* Author (read-only) */}
                             <div>

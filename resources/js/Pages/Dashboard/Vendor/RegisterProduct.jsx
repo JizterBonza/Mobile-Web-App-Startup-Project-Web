@@ -234,8 +234,8 @@ export default function RegisterProduct({
             )}
 
             <form onSubmit={handleSubmit}>
-                {(currentStep === 1 || (currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')))) && (
-                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} />
+                {currentStep === 3 && Object.keys(form.errors).some(key => key.startsWith('selling_options')) && (
+                    <CatalogSellingOptions presets={sellingOptionPresets} form={form} labelClass={labelClass} inputClass={`${inputClass} font-normal text-[#102059]`} />
                 )}
 
                 {currentStep === 1 && (
@@ -334,6 +334,8 @@ export default function RegisterProduct({
                                 />
                                 {form.errors.description && <p className="mt-1 text-xs text-[#E20E28]">{form.errors.description}</p>}
                             </div>
+
+                            <CatalogSellingOptions presets={sellingOptionPresets} form={form} labelClass={labelClass} inputClass={`${inputClass} font-normal text-[#102059]`} />
 
                             <div>
                                 <label className={labelClass}>Author</label>
