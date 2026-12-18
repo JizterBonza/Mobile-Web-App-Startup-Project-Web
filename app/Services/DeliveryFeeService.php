@@ -119,11 +119,11 @@ class DeliveryFeeService
      * @param  Collection<int, \App\Models\Item>  $items
      * @return array<int, array{quantity: int, unit_price: float, weight_kg: float, shop_id: int}>
      */
-    public function buildLineItems(array $entries, Collection $items): array
+    public function buildLineItems(array $entries, Collection $items, array $sellingOptions = []): array
     {
         $lines = [];
 
-        foreach ($entries as $entry) {
+        foreach ($entries as $index => $entry) {
             $itemModel = $items->get($entry['item_id']);
             $quantity = (int) $entry['quantity'];
             $unitPrice = $itemModel
@@ -133,6 +133,11 @@ class DeliveryFeeService
             $weightKg = 0.0;
             if ($itemModel && $itemModel->weight !== null) {
                 $weightKg = WeightConverter::toKg((float) $itemModel->weight, $itemModel->metric) * $quantity;
+            }
+
+            $unitPrice = $sellingOptions[$index]['unit_price'] ?? $unitPrice;
+            if (isset($sellingOptions[$index]['weight_kg'])) {
+                $weightKg = (float) $sellingOptions[$index]['weight_kg'] * $quantity;
             }
 
             $lines[] = [

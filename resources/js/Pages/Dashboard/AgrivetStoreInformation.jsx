@@ -239,6 +239,7 @@ function mapCatalogToRegisteredProduct(entry) {
   return {
     id: entry.id,
     productId: entry.id,
+    selling_options: entry.selling_options ?? [],
     productName: entry.product_name || '',
     brand: entry.brand || '',
     category: entry.category_name || 'Uncategorized',
@@ -697,6 +698,164 @@ function getProductSuccessTitle(message) {
   if (lower.includes('bundle')) return 'Bundle Created Successfully'
   if (lower.includes('added')) return 'Product Added Successfully'
   return 'Listing Updated Successfully'
+}
+
+function newOptionRows(options = []) {
+  return options.map(({ id }) => ({
+    catalog_option_id: id, price: '', stock_quantity: '', reorder_level: '',
+  }))
+}
+
+function listingPayload(data, hasOptions) {
+  if (!hasOptions) {
+    return { item_price: data.price, item_quantity: data.stock, reorder_level: data.reorderLevel }
+  }
+
+  const options = data.options ?? []
+  return {
+    item_price: options[0]?.price || 0,
+    item_quantity: 0,
+    reorder_level: 0,
+    stock_method: data.stockMethod ?? 'separate',
+    shared_stock_quantity: data.sharedStock ?? '',
+    shared_reorder_level: data.sharedReorder ?? '',
+    listing_options: options.map(({ catalog_option_id, price, stock_quantity, reorder_level }) => ({
+      catalog_option_id, price, stock_quantity, reorder_level,
+    })),
+  }
+}
+
+function SellingOptionDetails({ listing }) {
+  const shared = listing.stockMethod === 'shared'
+  const currency = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
+
+  function inventory(stock, reorder, unit = '') {
+    const format = value => value == null ? 'Not set' : [Number(value).toLocaleString('en-PH', { maximumFractionDigits: 4 }), unit].join(' ').trim()
+    return (
+      <>
+        <div>
+          <dt className="text-xs text-gray-500">Stock quantity</dt>
+          <dd className="m-0 font-semibold">
+            {format(stock)}
+            {stock != null && reorder != null && Number(stock) <= Number(reorder) && (
+              <span className="ml-2 inline-block rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">Low stock</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-gray-500">Reorder level</dt>
+          <dd className="m-0 font-semibold">{format(reorder)}</dd>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <section className="space-y-3 text-sm text-[#102059]">
+      <h3 className="text-xs font-semibold uppercase tracking-wider">Selling options</h3>
+      {listing.options.map(option => (
+        <div key={option.id} className="rounded-lg border border-[#E5E7EB] p-4">
+          <div className="font-semibold">{option.catalog_option?.label || 'Selling option'}</div>
+          <dl className="mb-0 mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-gray-500">Price</dt>
+              <dd className="m-0 font-semibold">{currency.format(option.price)}</dd>
+            </div>
+            {!shared && inventory(option.stock_quantity, option.reorder_level)}
+          </dl>
+        </div>
+      ))}
+      {shared && (
+        <div className="rounded-lg bg-[#F9FAFB] p-4">
+          <div className="font-semibold">Shared stock</div>
+          <dl className="mb-0 mt-3 grid grid-cols-2 gap-3">
+            {inventory(listing.sharedStock, listing.sharedReorder, listing.sharedUnit)}
+          </dl>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ListingOptionsFields({ options, data, setData }) {
+  const selected = data.options ?? []
+  const method = data.stockMethod ?? 'separate'
+  const unit = options.find(option => option.id === selected[0]?.catalog_option_id)?.amount_unit
+
+  function field(label, value, onChange, step) {
+    return (
+      <label className="grid min-w-0 gap-1 text-xs font-semibold text-[#102059]">
+        {label}
+        <input className="w-full min-w-0 rounded-lg border border-[#E5E7EB] p-2 text-sm font-normal" type="number" min="0" step={step}
+          value={value ?? ''} onChange={event => onChange(event.target.value)} />
+      </label>
+    )
+  }
+
+  return (
+    <fieldset className="grid gap-3 rounded-lg border p-4">
+      <legend className="px-2 font-semibold">Options, Pricing, and Stock</legend>
+      <div className="mb-2">
+        <label className="w-full">
+          <span className="mb-2 block text-sm font-semibold text-[#102059]">Stock method</span>
+          <select
+            className="block w-full rounded-lg border border-[#D1D5DB] bg-white py-2.5 pl-3 pr-10 text-sm font-normal text-[#102059] focus:outline-none focus:ring-2 focus:ring-[#102059]"
+            value={method}
+            onChange={event => setData({ ...data, stockMethod: event.target.value })}
+          >
+            <option value="separate">Separate stock per option</option>
+            <option value="shared">Shared stock</option>
+          </select>
+        </label>
+        <p className="mb-0 mt-2 text-xs leading-5 text-gray-600">
+          {method === 'separate'
+            ? 'Each selling option has its own stock quantity and reorder level.'
+            : 'All selling options draw from the same stock and share one reorder level.'}
+        </p>
+      </div>
+      {method === 'shared' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {field(unit ? 'Shared stock (' + unit + ')' : 'Shared stock', data.sharedStock,
+            value => setData({ ...data, sharedStock: value }), '0.0001')}
+          {field('Shared reorder level', data.sharedReorder,
+            value => setData({ ...data, sharedReorder: value }), '0.0001')}
+        </div>
+      )}
+      {options.map(option => {
+        const amount = Number(option.amount_per_purchase)
+        const packedWeight = Number(option.delivery_weight_kg)
+        const quantity = [amount, option.amount_unit].join(' ')
+        const details = [
+          !option.label.toLowerCase().includes(quantity.toLowerCase()) && quantity + ' per purchase',
+          packedWeight > 0 && (option.amount_unit !== 'kg' || packedWeight !== amount) && packedWeight + ' kg packed',
+        ].filter(Boolean)
+        const row = selected.find(entry => String(entry.catalog_option_id) === String(option.id))
+        const change = (key, value) => setData({
+          ...data, options: selected.map(entry => entry === row ? { ...entry, [key]: value } : entry),
+        })
+        return (
+          <div key={option.id} className="rounded-lg border border-[#E5E7EB] p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+              <input className="mr-2" type="checkbox" checked={Boolean(row)} onChange={event => setData({
+                ...data, options: event.target.checked
+                  ? [...selected, ...newOptionRows([option])]
+                  : selected.filter(entry => entry !== row),
+              })} />
+              <span>Offer {option.label}</span>
+            </label>
+            {details.length > 0 && (
+              <p className="mt-1 text-xs text-gray-500">{details.join(' \u00b7 ')}</p>
+            )}
+            {row && <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {field('Price (₱)', row.price, value => change('price', value), '0.01')}
+              {method === 'separate' && field('Stock quantity', row.stock_quantity, value => change('stock_quantity', value), '1')}
+              {method === 'separate' && field('Reorder level', row.reorder_level, value => change('reorder_level', value), '1')}
+            </div>}
+          </div>
+        )
+      })}
+    </fieldset>
+  )
 }
 
 export default function AgrivetStoreInformation({
@@ -1256,12 +1415,16 @@ export default function AgrivetStoreInformation({
     setShowProductAddSuggestions(false)
   }
 
+  const selectListingProduct = product => {
+    setSelectedCatalogProduct(product)
+    setListingFormData({ price: '', stock: '', discount: '', reorderLevel: '', options: newOptionRows(product.selling_options) })
+  }
+
+  const hasCatalogOptions = Boolean(selectedCatalogProduct?.selling_options?.length)
   const handleSaveListing = () => {
     if (
       !selectedCatalogProduct ||
-      !listingFormData.price ||
-      !listingFormData.stock ||
-      !listingFormData.reorderLevel ||
+      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
       !storeListingUrl
     ) {
       return
@@ -1271,9 +1434,7 @@ export default function AgrivetStoreInformation({
       storeListingUrl,
       {
         product_catalog_id: selectedCatalogProduct.id,
-        item_price: listingFormData.price,
-        item_quantity: listingFormData.stock,
-        reorder_level: listingFormData.reorderLevel,
+        ...listingPayload(listingFormData, hasCatalogOptions),
       },
       {
         preserveScroll: true,
@@ -1309,16 +1470,26 @@ export default function AgrivetStoreInformation({
       price: listing.price.toString(),
       stock: listing.stock.toString(),
       reorderLevel: listing.reorderLevel.toString(),
+      stockMethod: listing.stockMethod,
+      sharedStock: listing.sharedStock,
+      sharedReorder: listing.sharedReorder,
+      options: !listing.options.length ? newOptionRows(catalogOptionsFor(listing)) : listing.options.filter(option => option.catalog_option?.is_active).map(option => ({
+        ...option, catalog_option_id: option.product_catalog_selling_option_id,
+      })),
     })
     setIsEditingListing(false)
     setShowProductDetailModal(true)
   }
 
+  const catalogOptionsFor = listing => listing?.isBundle ? [] :
+    registeredProducts.find(product => String(product.id) === String(listing?.productCatalogId))?.selling_options ?? []
+  const editCatalogOptions = catalogOptionsFor(selectedListingDetail)
   const handleSaveListingEdit = () => {
     if (!selectedListingDetail) return
 
     const nextStock = Number(editListingFormData.stock)
     if (
+      !editCatalogOptions.length &&
       selectedListingDetail.canRestock === false &&
       nextStock > Number(selectedListingDetail.stock)
     ) {
@@ -1328,9 +1499,7 @@ export default function AgrivetStoreInformation({
     updateListingItem(
       selectedListingDetail.id,
       {
-        item_price: editListingFormData.price,
-        item_quantity: editListingFormData.stock,
-        reorder_level: editListingFormData.reorderLevel,
+        ...listingPayload(editListingFormData, Boolean(editCatalogOptions.length)),
       },
       () => {
         setIsEditingListing(false)
@@ -1506,6 +1675,11 @@ export default function AgrivetStoreInformation({
           id: product.id,
           productId: product.id,
           productCatalogId: product.product_catalog_id ?? null,
+          stockMethod: product.stock_method,
+          sharedStock: product.shared_stock_quantity,
+          sharedReorder: product.shared_reorder_level,
+          sharedUnit: product.shared_stock_unit,
+          options: product.listing_options ?? [],
           productName: product.item_name || '',
           brand:
             product.brand ||
@@ -3454,7 +3628,7 @@ export default function AgrivetStoreInformation({
                                   key={product.id}
                                   onClick={() => {
                                     if (listed) return
-                                    setSelectedCatalogProduct(product)
+                                    selectListingProduct(product)
                                     setProductAddSearchQuery('')
                                     setShowProductAddSuggestions(false)
                                   }}
@@ -3509,7 +3683,7 @@ export default function AgrivetStoreInformation({
                           return (
                             <div
                               key={product.id}
-                              onClick={() => !listed && setSelectedCatalogProduct(product)}
+                              onClick={() => !listed && selectListingProduct(product)}
                               className={`border rounded-lg p-4 transition-all ${
                                 listed
                                   ? 'border-[#E5E7EB] bg-[#F9FAFB] opacity-50 cursor-not-allowed'
@@ -3566,7 +3740,10 @@ export default function AgrivetStoreInformation({
                       </div>
                     </div>
 
-                    <div className="space-y-4">
+                    {hasCatalogOptions ? (
+                      <ListingOptionsFields options={selectedCatalogProduct.selling_options} data={listingFormData} setData={setListingFormData} />
+                    ) : null}
+                    <div className={hasCatalogOptions ? "hidden" : "space-y-4"}>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
@@ -3636,9 +3813,7 @@ export default function AgrivetStoreInformation({
                     type="button"
                     onClick={handleSaveListing}
                     disabled={
-                      !listingFormData.price ||
-                      !listingFormData.stock ||
-                      !listingFormData.reorderLevel ||
+                      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
                       !storeListingUrl
                     }
                     className="px-6 py-2.5 bg-[#102059] text-white rounded-lg hover:bg-[#244693] transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
@@ -3903,78 +4078,86 @@ export default function AgrivetStoreInformation({
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
-                      {selectedListingDetail.isBundle ? 'Bundle Price (₱)' : 'Price (₱)'}
-                    </label>
-                    <input
-                      type="number"
-                      value={isEditingListing ? editListingFormData.price : selectedListingDetail.price}
-                      onChange={(e) =>
-                        setEditListingFormData({ ...editListingFormData, price: e.target.value })
-                      }
-                      disabled={!isEditingListing}
-                      className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
-                        isEditingListing
-                          ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
-                          : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
-                      Stock Quantity
-                    </label>
-                    <input
-                      type="number"
-                      value={isEditingListing ? editListingFormData.stock : selectedListingDetail.stock}
-                      onChange={(e) => {
-                        const value = e.target.value
-                        if (
-                          selectedListingDetail.canRestock === false &&
-                          Number(value) > Number(selectedListingDetail.stock)
-                        ) {
-                          return
+                {isEditingListing && editCatalogOptions.length > 0 && (
+                  <ListingOptionsFields options={editCatalogOptions} data={editListingFormData} setData={setEditListingFormData} />
+                )}
+                {!isEditingListing && selectedListingDetail.options.length > 0 && (
+                  <SellingOptionDetails listing={selectedListingDetail} />
+                )}
+                {(isEditingListing ? !editCatalogOptions.length : !selectedListingDetail.options.length) && (
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
+                        {selectedListingDetail.isBundle ? 'Bundle Price (₱)' : 'Price (₱)'}
+                      </label>
+                      <input
+                        type="number"
+                        value={isEditingListing ? editListingFormData.price : selectedListingDetail.price}
+                        onChange={(e) =>
+                          setEditListingFormData({ ...editListingFormData, price: e.target.value })
                         }
-                        setEditListingFormData({ ...editListingFormData, stock: value })
-                      }}
-                      disabled={!isEditingListing}
-                      className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
-                        isEditingListing
-                          ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
-                          : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
-                      }`}
-                    />
-                    {selectedListingDetail.canRestock === false && (
-                      <p className="mt-1 text-xs text-[#E20E28]">
-                        This product is disabled in the catalog and cannot be restocked.
-                      </p>
+                        disabled={!isEditingListing}
+                        className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
+                          isEditingListing
+                            ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
+                            : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
+                        Stock Quantity
+                      </label>
+                      <input
+                        type="number"
+                        value={isEditingListing ? editListingFormData.stock : selectedListingDetail.stock}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          if (
+                            selectedListingDetail.canRestock === false &&
+                            Number(value) > Number(selectedListingDetail.stock)
+                          ) {
+                            return
+                          }
+                          setEditListingFormData({ ...editListingFormData, stock: value })
+                        }}
+                        disabled={!isEditingListing}
+                        className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
+                          isEditingListing
+                            ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
+                            : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
+                        }`}
+                      />
+                      {selectedListingDetail.canRestock === false && (
+                        <p className="mt-1 text-xs text-[#E20E28]">
+                          This product is disabled in the catalog and cannot be restocked.
+                        </p>
                     )}
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
+                        Reorder Level
+                      </label>
+                      <input
+                        type="number"
+                        value={
+                          isEditingListing
+                            ? editListingFormData.reorderLevel
+                            : selectedListingDetail.reorderLevel
+                        }
+                        onChange={(e) =>
+                          setEditListingFormData({ ...editListingFormData, reorderLevel: e.target.value })
+                        }
+                        disabled={!isEditingListing}
+                        className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
+                          isEditingListing
+                            ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
+                            : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
+                        }`}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
-                      Reorder Level
-                    </label>
-                    <input
-                      type="number"
-                      value={
-                        isEditingListing
-                          ? editListingFormData.reorderLevel
-                          : selectedListingDetail.reorderLevel
-                      }
-                      onChange={(e) =>
-                        setEditListingFormData({ ...editListingFormData, reorderLevel: e.target.value })
-                      }
-                      disabled={!isEditingListing}
-                      className={`w-full px-4 py-2.5 border border-[#E5E7EB] rounded-lg text-sm ${
-                        isEditingListing
-                          ? 'focus:outline-none focus:ring-2 focus:ring-[#102059] focus:border-transparent'
-                          : 'bg-[#F9FAFB] text-[#6B7280] cursor-not-allowed'
-                      }`}
-                    />
-                  </div>
-                </div>
+                )}
 
                 {selectedListingDetail.isBundle && (
                   <div>
@@ -4070,14 +4253,7 @@ export default function AgrivetStoreInformation({
                     <>
                       <button
                         type="button"
-                        onClick={() => {
-                          setIsEditingListing(false)
-                          setEditListingFormData({
-                            price: selectedListingDetail.price.toString(),
-                            stock: selectedListingDetail.stock.toString(),
-                            reorderLevel: selectedListingDetail.reorderLevel.toString(),
-                          })
-                        }}
+                        onClick={() => handleOpenProductDetail(selectedListingDetail)}
                         className="px-6 py-2.5 bg-white border border-[#E5E7EB] text-[#6B7280] rounded-lg hover:bg-[#F9FAFB] transition-colors text-sm font-medium"
                       >
                         Cancel

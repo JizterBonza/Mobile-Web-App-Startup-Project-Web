@@ -136,6 +136,7 @@ class ItemController extends Controller
         }
 
         $item->unsetRelation('shop');
+        $item->setAttribute('selling_options', \App\Services\ListingSellingOptions::forCustomer($item));
 
         return response()->json([
             'success' => true,
@@ -171,6 +172,8 @@ class ItemController extends Controller
             'average_rating', 'total_reviews', 'sold_count', 'created_at', 'updated_at'
         ]);
 
+        $itemData['selling_options'] = \App\Services\ListingSellingOptions::forCustomer($item);
+        $itemData['requires_selling_option'] = (bool) $item->stock_method;
         $itemData['list_price'] = $item->getListPrice();
         $itemData['effective_price'] = $item->getEffectivePrice();
         $itemData['markup_percent'] = $item->getMarkupPercent();

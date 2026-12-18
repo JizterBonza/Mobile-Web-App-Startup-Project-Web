@@ -141,13 +141,15 @@ export default function Inventory({ auth, inventory = [], shop, flash }) {
                         <td>{getStatusBadge(item.item_status)}</td>
                         <td>{item.sold_count}</td>
                         <td>
-                          <button
+                          {item.stock_method ? (
+                            <a href="/dashboard/vendor?tab=products">Manage selling options</a>
+                          ) : <button
                             className="btn btn-sm btn-info"
                             onClick={() => handleEditInventory(item)}
                             title="Update Quantity"
                           >
                             <i className="fas fa-edit"></i> Update
-                          </button>
+                          </button>}
                         </td>
                       </tr>
                     ))

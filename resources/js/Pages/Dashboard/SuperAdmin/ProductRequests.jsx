@@ -1,3 +1,4 @@
+import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
 import { useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { Check, Clock, Package, Star, X } from 'lucide-react'
@@ -8,15 +9,17 @@ function formatRole(role) {
     return role.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
-export default function ProductRequests({ auth, requests = [], requestsBase, flash }) {
+export default function ProductRequests({ auth, requests = [], requestsBase, flash, sellingOptionPresets = [], errors = {} }) {
     const [expandedId, setExpandedId] = useState(null)
     const [showSuccessAlert, setShowSuccessAlert] = useState(true)
+
+    const [optionsById, setOptionsById] = useState({})
 
     const toggleExpand = (id) => setExpandedId(prev => (prev === id ? null : id))
 
     const handleApprove = (id) => {
         if (!confirm('Approve this product registration request?')) return
-        router.post(`${requestsBase}/${id}/approve`, {}, { preserveScroll: true })
+        router.post(`${requestsBase}/${id}/approve`, optionsById[id] ? { selling_options: optionsById[id] } : {}, { preserveScroll: true })
     }
 
     const handleReject = (id) => {
@@ -131,6 +134,11 @@ export default function ProductRequests({ auth, requests = [], requestsBase, fla
                                                 </div>
                                             </div>
 
+                                            <CatalogSellingOptions presets={sellingOptionPresets} form={{
+                                                data: { selling_options: optionsById[req.id] ?? req.selling_options },
+                                                setData: (_, sellingOptions) => setOptionsById(previous => ({ ...previous, [req.id]: sellingOptions })),
+                                                errors,
+                                            }} />
                                             <div className="flex flex-wrap justify-end gap-3">
                                                 <button
                                                     type="button"

@@ -957,6 +957,7 @@ class DashboardController extends Controller
         $shop = $agrivet->shops()->where('id', $shopId)->firstOrFail();
 
         return Inertia::render('Dashboard/Vendor/RegisterProduct', array_merge(
+            ['sellingOptionPresets' => \App\Models\SellingOption::where('is_active', true)->orderBy('label')->get()],
             $this->productCatalogFormProps(),
             [
                 'shop' => [

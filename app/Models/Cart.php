@@ -14,6 +14,11 @@ class Cart extends Model
      *
      * @var string
      */
+    public function sellingOption(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(ItemSellingOption::class, 'item_selling_option_id');
+    }
+
     protected $table = 'carts';
 
     /**
@@ -26,6 +31,7 @@ class Cart extends Model
         'item_id',
         'quantity',
         'price_snapshot',
+        'item_selling_option_id',
         'status',
         'created_at',
     ];
