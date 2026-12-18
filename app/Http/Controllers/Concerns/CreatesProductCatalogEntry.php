@@ -109,18 +109,25 @@ trait CreatesProductCatalogEntry
 
         $stored = $this->catalogImagesFromRequest($request);
 
-        return ProductCatalog::create([
-            'brand'               => $request->brand,
-            'product_name'        => $request->product_name,
-            'category_id'         => $request->category_id,
-            'sub_category_id'     => $request->sub_category_id,
-            'weight'              => $request->weight,
-            'unit'                => $request->unit,
-            'description'         => $request->description,
-            'images'              => $stored['images'],
-            'primary_image_index' => $stored['primary_image_index'],
-            'status'              => $status,
-            'created_by'          => auth()->id(),
-        ]);
+        $options = \App\Services\CatalogSellingOptions::readInput($request);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($request, $status, $stored, $options) {
+            $catalog = ProductCatalog::create([
+                'brand'               => $request->brand,
+                'product_name'        => $request->product_name,
+                'category_id'         => $request->category_id,
+                'sub_category_id'     => $request->sub_category_id,
+                'weight'              => $request->weight,
+                'unit'                => $request->unit,
+                'description'         => $request->description,
+                'images'              => $stored['images'],
+                'primary_image_index' => $stored['primary_image_index'],
+                'status'              => $status,
+                'created_by'          => auth()->id(),
+            ]);
+            \App\Services\CatalogSellingOptions::sync($catalog, $options);
+
+            return $catalog;
+        });
     }
 }

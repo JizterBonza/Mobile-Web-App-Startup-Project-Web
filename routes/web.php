@@ -144,6 +144,16 @@ Route::middleware(['auth', 'session.valid'])->group(function () {
 Route::get('/dashboard/super-admin', [DashboardController::class, 'superAdmin'])
     ->middleware(['auth', 'session.valid', 'user.type:super_admin'])->name('dashboard.super-admin');
 
+Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])
+    ->prefix('dashboard/super-admin/selling-options')
+    ->controller(\App\Http\Controllers\SellingOptionController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::put('/{sellingOption}', 'update');
+        Route::delete('/{sellingOption}', 'destroy');
+    });
+
 Route::get('/dashboard/super-admin/products/create', [SuperAdminProductController::class, 'create'])
     ->middleware(['auth', 'session.valid', 'user.type:super_admin'])
     ->name('dashboard.super-admin.products.create');
@@ -510,6 +520,16 @@ Route::middleware(['auth', 'session.valid', 'user.type:owner_manager'])->prefix(
 
 Route::get('/dashboard/admin', [DashboardController::class, 'admin'])
     ->middleware(['auth', 'session.valid', 'user.type:admin'])->name('dashboard.admin');
+
+Route::middleware(['auth', 'session.valid', 'user.type:admin'])
+    ->prefix('dashboard/admin/selling-options')
+    ->controller(\App\Http\Controllers\SellingOptionController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::put('/{sellingOption}', 'update');
+        Route::delete('/{sellingOption}', 'destroy');
+    });
 
 Route::get('/dashboard/admin/products/create', [SuperAdminProductController::class, 'create'])
     ->middleware(['auth', 'session.valid', 'user.type:admin'])

@@ -14,6 +14,13 @@ class OrderItem extends Model
      *
      * @var string
      */
+    public function getItemNameAtPurchaseAttribute(?string $value): ?string
+    {
+        $label = $this->attributes['selling_option_label_at_purchase'] ?? null;
+
+        return $value && $label ? "$value / $label" : $value;
+    }
+
     protected $table = 'order_items';
 
     /**
@@ -28,6 +35,12 @@ class OrderItem extends Model
         'item_name_at_purchase',
         'quantity',
         'price_at_purchase',
+        'item_selling_option_id',
+        'selling_option_label_at_purchase',
+        'amount_per_purchase_snapshot',
+        'amount_unit_snapshot',
+        'delivery_weight_kg_at_purchase',
+        'stock_method_at_purchase',
         'original_price',
         'platform_fee',
         'discount_percent_at_purchase',

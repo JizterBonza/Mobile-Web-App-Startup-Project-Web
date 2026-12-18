@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\ProductCatalog;
+use App\Models\ProductCatalogSellingOption;
+use App\Models\SellingOption;
+use App\Services\CatalogSellingOptions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -26,12 +30,13 @@ class ProductCatalogRequestController extends Controller
 
         return Inertia::render('Dashboard/SuperAdmin/ProductRequests', [
             'requests'       => $requests,
+            'sellingOptionPresets' => SellingOption::where('is_active', true)->orderBy('label')->get(),
             'requestsBase'   => $this->requestsBaseRoute(),
             'pendingCount'   => $requests->count(),
         ]);
     }
 
-    public function approve($id)
+    public function approve(Request $request, $id)
     {
         $catalog = ProductCatalog::pending()->findOrFail($id);
 
@@ -46,11 +51,16 @@ class ProductCatalogRequestController extends Controller
         }
 
         $old = $catalog->toArray();
-        $catalog->update([
-            'status'      => ProductCatalog::STATUS_ACTIVE,
-            'reviewed_by' => auth()->id(),
-            'reviewed_at' => now(),
-        ]);
+        $options = CatalogSellingOptions::readInput($request);
+        DB::transaction(function () use ($catalog, $options) {
+            $pending = ProductCatalog::pending()->lockForUpdate()->findOrFail($catalog->id);
+            CatalogSellingOptions::sync($pending, $options);
+            $pending->update([
+                'status'      => ProductCatalog::STATUS_ACTIVE,
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+        });
 
         ActivityLog::log(
             'updated',
@@ -98,6 +108,7 @@ class ProductCatalogRequestController extends Controller
     {
         return [
             'id'                  => $p->id,
+            'selling_options' => ProductCatalogSellingOption::where('product_catalog_id', $p->id)->orderBy('label')->get(),
             'brand'               => $p->brand,
             'product_name'        => $p->product_name,
             'category_name'       => optional($p->category)->category_name,

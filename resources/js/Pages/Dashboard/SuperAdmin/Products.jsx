@@ -216,6 +216,13 @@ export default function SuperAdminProducts({ auth, products = [], flash, pending
                             Go to Sub-Categories
                         </Link>
                         <Link
+                            href={auth?.user?.user_type === 'admin' ? '/dashboard/admin/selling-options' : '/dashboard/super-admin/selling-options'}
+                            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#102059] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F0F7FF]"
+                            style={{ backgroundColor: '#102059', border: '1px solid #102059' }}
+                        >
+                            Go to Selling Options
+                        </Link>
+                        <Link
                             href={inactiveRoute}
                             className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#102059] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#F0F7FF]"
                             style={{ backgroundColor: '#102059', border: '1px solid #102059' }}
