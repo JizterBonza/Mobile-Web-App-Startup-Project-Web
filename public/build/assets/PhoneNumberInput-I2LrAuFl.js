@@ -1,0 +1,1 @@
+import{j as r}from"./app-D8sccjmV.js";function i({onValueChange:e,...t}){return r.jsx("input",{...t,type:"tel",inputMode:"numeric",pattern:"[0-9]{11}",title:"Enter exactly 11 digits",placeholder:"09123456789",onChange:n=>e(n.target.value.replace(/\D/g,"").slice(0,11))})}export{i as default};
