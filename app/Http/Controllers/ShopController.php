@@ -131,7 +131,7 @@ class ShopController extends Controller
             },
         ])->find($id);
 
-        if (! $shop || ! $shop->agrivetIsActive()) {
+        if (! $shop || ! $shop->isVisibleToCustomers()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Shop not found'

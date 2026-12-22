@@ -83,12 +83,12 @@ class Item extends Model
     }
 
     /**
-     * Hide products whose store belongs to an inactive Agrivet.
+     * Require both the store and its parent Agrivet (if any) to be active.
      */
     public function scopeWhereShopAgrivetIsActive($query)
     {
         return $query->whereHas('shop', function ($shop) {
-            $shop->whereAgrivetIsActive();
+            $shop->visibleToCustomers();
         });
     }
 
@@ -96,7 +96,7 @@ class Item extends Model
     {
         $shop = $this->relationLoaded('shop') ? $this->shop : $this->shop()->first();
 
-        return $shop instanceof Shop && $shop->agrivetIsActive();
+        return $shop instanceof Shop && $shop->isVisibleToCustomers();
     }
 
     /**
