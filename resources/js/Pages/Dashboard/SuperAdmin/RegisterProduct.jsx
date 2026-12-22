@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
+import CatalogSellingOptions, { decimalInput } from '../../../Components/CatalogSellingOptions'
 import { useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, CheckCircle, Upload, Star } from 'lucide-react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -306,7 +306,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
                                         type="text"
                                         className={inputClass}
                                         value={form.data.weight}
-                                        onChange={e => form.setData('weight', e.target.value)}
+                                        {...decimalInput(e => form.setData('weight', e.target.value))}
                                         placeholder="e.g. 50, 1, 500"
                                     />
                                 </div>
