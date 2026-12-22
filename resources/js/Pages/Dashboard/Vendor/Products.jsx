@@ -110,6 +110,21 @@ export default function Products({ auth, products = [], shop, flash, stockImages
     }
   }
 
+  const validateAddPrice = ({ currentTarget: input }) => {
+    const { badInput, valueMissing, rangeUnderflow, stepMismatch } = input.validity
+    if (badInput) {
+      addForm.setError('item_price', 'Enter a valid number for the price.')
+    } else if (valueMissing) {
+      addForm.setError('item_price', 'Enter a price.')
+    } else if (rangeUnderflow) {
+      addForm.setError('item_price', 'Price cannot be negative.')
+    } else if (stepMismatch) {
+      addForm.setError('item_price', 'Use no more than two decimal places for the price.')
+    } else {
+      addForm.clearErrors('item_price')
+    }
+  }
+
   const removeImage = (index) => {
     const newFiles = Array.from(addForm.data.item_images)
     newFiles.splice(index, 1)
@@ -549,11 +564,15 @@ export default function Products({ auth, products = [], shop, flash, stockImages
                             min="0"
                             className={`form-control ${addForm.errors.item_price ? 'is-invalid' : ''}`}
                             value={addForm.data.item_price}
+                            onInput={validateAddPrice}
+                            onInvalid={validateAddPrice}
+                            aria-invalid={!!addForm.errors.item_price}
+                            aria-describedby={addForm.errors.item_price ? 'add-price-error' : undefined}
                             onChange={(e) => addForm.setData('item_price', e.target.value)}
                             required
                           />
                           {addForm.errors.item_price && (
-                            <div className="invalid-feedback">{addForm.errors.item_price}</div>
+                            <div id="add-price-error" role="alert" className="invalid-feedback d-block">{addForm.errors.item_price}</div>
                           )}
                         </div>
                       </div>

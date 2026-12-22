@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import CatalogSellingOptions from '../../../Components/CatalogSellingOptions'
+import CatalogSellingOptions, { decimalInput } from '../../../Components/CatalogSellingOptions'
 import { useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, CheckCircle, Upload, Star } from 'lucide-react'
 import SuperAdminOrAdminLayout from '../../../Layouts/SuperAdminOrAdminLayout'
@@ -82,6 +82,14 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
     }
 
     // ── Navigation ──────────────────────────────────────────────────
+    const validateSellingOptions = () => {
+        if (form.data.selling_options.length > 0) return true
+
+        setErrorMessage('Please select at least one selling option.')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return false
+    }
+
     const nextStep = () => {
         setErrorMessage(null)
 
@@ -91,6 +99,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
                 window.scrollTo({ top: 0, behavior: 'smooth' })
                 return
             }
+            if (!validateSellingOptions()) return
         }
 
         if (currentStep === 2) {
@@ -124,7 +133,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
     // ── Submit ──────────────────────────────────────────────────────
     const handleSubmit = (e) => {
         e.preventDefault()
-        if (currentStep !== 3) return
+        if (currentStep !== 3 || !validateSellingOptions()) return
 
         form.transform((data) => {
             const images = {}
@@ -306,7 +315,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
                                         type="text"
                                         className={inputClass}
                                         value={form.data.weight}
-                                        onChange={e => form.setData('weight', e.target.value)}
+                                        {...decimalInput(e => form.setData('weight', e.target.value))}
                                         placeholder="e.g. 50, 1, 500"
                                     />
                                 </div>

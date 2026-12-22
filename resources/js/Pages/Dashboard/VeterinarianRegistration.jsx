@@ -1,3 +1,5 @@
+import PhoneNumberInput from './PhoneNumberInput';
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, AlertTriangle, Upload } from 'lucide-react'
@@ -61,6 +63,8 @@ export default function VeterinarianRegistration({ auth }) {
         license_front: null,
         license_back: null,
     })
+    const registrationEmail = useRegistrationEmail(auth, form.data.email)
+
 
     const steps = [
         { number: 1, title: 'Account Information' },
@@ -108,6 +112,7 @@ export default function VeterinarianRegistration({ auth }) {
                 return
             }
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+            if (registrationEmail.blockProgress()) return
             if (!emailRegex.test(form.data.email)) {
                 setErrorMessage('Please enter a valid email address.')
                 window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -343,6 +348,7 @@ export default function VeterinarianRegistration({ auth }) {
                                             Email Address <span className="text-[#E20E28]">*</span>
                                         </label>
                                         <input
+                                            {...registrationEmail.props}
                                             type="email"
                                             className={inputClass}
                                             value={form.data.email}
@@ -350,6 +356,7 @@ export default function VeterinarianRegistration({ auth }) {
                                             placeholder="veterinarian@example.com"
                                             style={{ boxShadow: 'none'}}
                                         />
+                                        {registrationEmail.feedback}
                                         <p className="mt-1 text-xs text-[#6B7280]">This email will be used for veterinarian login</p>
                                     </div>
 
@@ -357,12 +364,10 @@ export default function VeterinarianRegistration({ auth }) {
                                         <label className="mb-2 block text-sm font-semibold text-[#102059]">
                                             Phone Number <span className="text-[#E20E28]">*</span>
                                         </label>
-                                        <input
-                                            type="tel"
+                                        <PhoneNumberInput
                                             className={inputClass}
                                             value={form.data.mobile_number}
-                                            onChange={(e) => form.setData('mobile_number', e.target.value)}
-                                            placeholder="+63 912 345 6789"
+                                            onValueChange={(value) => form.setData('mobile_number', value)}
                                             style={{ boxShadow: 'none'}}
                                         />
                                     </div>

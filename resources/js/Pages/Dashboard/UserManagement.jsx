@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput';
 import { useState, useEffect } from 'react'
 import { useForm, router } from '@inertiajs/react'
 import SuperAdminOrAdminLayout from '../../Layouts/SuperAdminOrAdminLayout'
@@ -462,11 +463,10 @@ export default function UserManagement({ auth, users = [], flash }) {
                     <div className="col-md-6">
                       <div className="form-group">
                         <label>Mobile Number</label>
-                        <input
-                          type="text"
+                        <PhoneNumberInput
                           className={`form-control ${addForm.errors.mobile_number ? 'is-invalid' : ''}`}
                           value={addForm.data.mobile_number}
-                          onChange={(e) => addForm.setData('mobile_number', e.target.value)}
+                          onValueChange={(value) => addForm.setData('mobile_number', value)}
                         />
                         {addForm.errors.mobile_number && (
                           <div className="invalid-feedback">{addForm.errors.mobile_number}</div>

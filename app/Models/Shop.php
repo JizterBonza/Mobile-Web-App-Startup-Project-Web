@@ -88,6 +88,24 @@ class Shop extends Model
         });
     }
 
+    public function scopeVisibleToCustomers($query)
+    {
+        return $query->whereRaw('LOWER(TRIM(shop_status)) = ?', ['active'])
+            ->whereAgrivetIsActive();
+    }
+
+    public function isVisibleToCustomers(): bool
+    {
+        // Some customer responses load only a subset of the shop columns.
+        if (! array_key_exists('shop_status', $this->attributes)
+            || ! array_key_exists('agrivet_id', $this->attributes)) {
+            return $this->newQuery()->whereKey($this->getKey())->visibleToCustomers()->exists();
+        }
+
+        return strtolower(trim((string) $this->shop_status)) === 'active'
+            && $this->agrivetIsActive();
+    }
+
     public function agrivetIsActive(): bool
     {
         if (! $this->agrivet_id) {

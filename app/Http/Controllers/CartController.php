@@ -118,7 +118,7 @@ class CartController extends Controller
         $query = Cart::select(self::CART_SELECT)
             ->with($this->cartWith())
             ->where('user_id', $userId)
-            ->whereHas('item.shop', fn ($shop) => $shop->whereAgrivetIsActive());
+            ->whereHas('item.shop', fn ($shop) => $shop->visibleToCustomers());
 
         if ($request->has('status')) {
             $query->where('status', $request->status);
@@ -170,7 +170,7 @@ class CartController extends Controller
             ->with($this->cartWith(false))
             ->where('user_id', $userId)
             ->where('status', 'active')
-            ->whereHas('item.shop', fn ($shop) => $shop->whereAgrivetIsActive())
+            ->whereHas('item.shop', fn ($shop) => $shop->visibleToCustomers())
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -189,7 +189,7 @@ class CartController extends Controller
 
         $count = Cart::where('user_id', $userId)
             ->where('status', 'active')
-            ->whereHas('item.shop', fn ($shop) => $shop->whereAgrivetIsActive())
+            ->whereHas('item.shop', fn ($shop) => $shop->visibleToCustomers())
             ->count();
 
         return response()->json([

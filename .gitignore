@@ -43,6 +43,7 @@ docs/mobile-farm-api.md
 # Track selected regression tests and their support files.
 !/tests/Feature/
 /tests/Feature/*
+!/tests/Feature/StoreProductVisibilityTest.php
 !/tests/Feature/ReverbIntegrationTest.php
 !/tests/Feature/MobileMaintenanceTest.php
 !/tests/Feature/NearbyShopsTest.php

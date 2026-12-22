@@ -1,6 +1,17 @@
 import React, { useId, useState } from 'react'
 import { Link, usePage } from '@inertiajs/react'
 
+const isDecimal = value => /^(?:\d+(?:\.\d*)?|\.\d+)?$/.test(value)
+
+export function decimalInput(onChange) {
+    return {
+        inputMode: 'decimal',
+        onChange: event => {
+            if (isDecimal(event.target.value)) onChange(event)
+        },
+    }
+}
+
 const fields = [
     ['amount_per_purchase', 'Amount per purchase', 'number'],
     ['amount_unit', 'Amount unit', 'text'],
@@ -17,10 +28,16 @@ export function PackedDeliveryWeight({ value, onChange, label = 'Packed delivery
             <label className={labelClass ? "grid gap-2 text-xs text-[#6B7280]" : "grid gap-1"}>
                 {label}
                 <input className={controlClassName ?? "w-full rounded border p-2"} type="number" min="0" step="any"
+                    onBeforeInput={event => {
+                        if (/[^0-9.]/.test(event.data)) event.preventDefault()
+                    }}
+                    onPaste={event => {
+                        if (!isDecimal(event.clipboardData.getData('text'))) event.preventDefault()
+                    }}
                     placeholder={unit === 'kg' ? 'e.g. 25.2' : 'e.g. 220'}
                     aria-describedby={hint ? hintId : undefined}
-                    value={displayed} onChange={event => onChange(event.target.value === ''
-                        ? '' : Number(event.target.value) / factor)} />
+                    value={displayed} {...decimalInput(event => onChange(event.target.value === ''
+                        ? '' : Number(event.target.value) / factor))} />
             </label>
             <label className={labelClass ? "grid gap-2 text-xs text-[#6B7280]" : "grid gap-1"}>
                 Weight unit
@@ -94,16 +111,18 @@ export default function CatalogSellingOptions({ presets, form, labelClass, input
                             </label>
                             {row?.is_active && (
                                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                                    {fields.map(([key, label, type]) => (
-                                        <label key={key} className={labelClass ? "grid gap-2 text-xs text-[#6B7280]" : "grid gap-1"}>
-                                            {label}
-                                            <input className={inputClass ?? "rounded border p-2"} type={type}
-                                                step={type === 'number' ? 'any' : undefined} value={row[key]}
-                                                onChange={event => form.setData('selling_options', rows.map(option =>
-                                                    option === row ? { ...option, [key]: event.target.value } : option
-                                                ))} />
-                                        </label>
-                                    ))}
+                                    {fields.map(([key, label, type]) => {
+                                        const update = event => form.setData('selling_options', rows.map(option =>
+                                            option === row ? { ...option, [key]: event.target.value } : option
+                                        ))
+                                        return (
+                                            <label key={key} className={labelClass ? "grid gap-2 text-xs text-[#6B7280]" : "grid gap-1"}>
+                                                {label}
+                                                <input className={inputClass ?? "rounded border p-2"} value={row[key]}
+                                                    {...(type === 'number' ? decimalInput(update) : { onChange: update })} />
+                                            </label>
+                                        )
+                                    })}
                                     <PackedDeliveryWeight labelClass={labelClass} controlClassName={inputClass} value={row.delivery_weight_kg}
                                         onChange={weight => form.setData('selling_options', rows.map(option =>
                                             option === row ? { ...option, delivery_weight_kg: weight } : option

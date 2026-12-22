@@ -70,6 +70,15 @@ class UserController extends Controller
         ]);
     }
 
+    public function checkEmail(Request $request)
+    {
+        $data = $request->validate(['email' => 'required|string|max:255']);
+
+        return response()->json([
+            'exists' => DB::table('user_details')->where('email', trim($data['email']))->exists(),
+        ]);
+    }
+
     /**
      * Show the dedicated add-admin wizard (super admin only).
      */
@@ -187,7 +196,7 @@ class UserController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|string|email|max:255|unique:user_details,email',
-            'mobile_number' => 'nullable|string|max:20',
+            'mobile_number' => 'nullable|string|digits:11',
             'password' => 'required|string|min:6|confirmed',
             'username' => 'nullable|string|max:100|unique:user_credentials,username',
             'user_type' => ['required', 'string', 'in:' . implode(',', $allowedUserTypes)],
@@ -209,7 +218,7 @@ class UserController extends Controller
         }
 
         if ($request->user_type === 'rider') {
-            $rules['mobile_number'] = 'required|string|max:20';
+            $rules['mobile_number'] = 'required|string|digits:11';
             $rules = array_merge($rules, [
                 'zone_ids' => 'sometimes|array',
                 'zone_ids.*' => 'integer|distinct|exists:zones,id',
@@ -224,14 +233,14 @@ class UserController extends Controller
         }
 
         if ($request->user_type === 'shipping_partner') {
-            $rules['mobile_number'] = 'required|string|max:20';
+            $rules['mobile_number'] = 'required|string|digits:11';
             $rules = array_merge($rules, [
                 'company_name' => 'required|string|max:255',
                 'company_registered_name' => 'nullable|string|max:255',
                 'company_address' => 'required|string|max:500',
                 'company_city' => 'required|string|max:100',
                 'company_province' => 'required|string|max:100',
-                'company_contact_number' => 'required|string|max:30',
+                'company_contact_number' => 'required|string|digits:11',
                 'company_service_area' => 'required|string|max:255',
                 'company_permits' => 'nullable|string|max:1000',
             ]);

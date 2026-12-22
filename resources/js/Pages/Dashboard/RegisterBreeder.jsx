@@ -1,3 +1,4 @@
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { Check, Star } from 'lucide-react'
@@ -86,6 +87,8 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
         longitude: '',
         primary_facility_index: 0,
     })
+    const registrationEmail = useRegistrationEmail(auth, form.data.email)
+
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -154,6 +157,7 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
         if (step === 1) {
             if (!form.data.first_name.trim()) return 'First name is required.'
             if (!form.data.last_name.trim()) return 'Last name is required.'
+            if (registrationEmail.blockProgress()) return 'Please check the email field.'
             if (!form.data.email.trim()) return 'Email is required.'
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.data.email.trim())) return 'Enter a valid email address.'
             if (!form.data.password) return 'Password is required.'
@@ -363,12 +367,14 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
                                         Email <span className="text-[#E20E28]">*</span>
                                     </label>
                                     <input
+                                        {...registrationEmail.props}
                                         id="email"
                                         type="email"
                                         className={inputClass}
                                         value={form.data.email}
                                         onChange={(e) => form.setData('email', e.target.value)}
                                     />
+                                    {registrationEmail.feedback}
                                     {fieldError(form.errors, 'email') && (
                                         <p className="mt-1 text-xs text-red-600">{fieldError(form.errors, 'email')}</p>
                                     )}

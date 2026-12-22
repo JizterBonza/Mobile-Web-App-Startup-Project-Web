@@ -20,7 +20,7 @@ class FavoriteController extends Controller
 
         $query = Favorite::with(['item', 'user'])
             ->where('user_id', $this->authUserId($request))
-            ->whereHas('item.shop', fn ($shop) => $shop->whereAgrivetIsActive());
+            ->whereHas('item.shop', fn ($shop) => $shop->visibleToCustomers());
 
         if ($request->has('item_id')) {
             $query->where('item_id', $request->item_id);
@@ -68,7 +68,7 @@ class FavoriteController extends Controller
 
         $favorites = Favorite::with(['item'])
             ->where('user_id', $userId)
-            ->whereHas('item.shop', fn ($shop) => $shop->whereAgrivetIsActive())
+            ->whereHas('item.shop', fn ($shop) => $shop->visibleToCustomers())
             ->orderBy('created_at', 'desc')
             ->get();
 
