@@ -82,6 +82,14 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
     }
 
     // ── Navigation ──────────────────────────────────────────────────
+    const validateSellingOptions = () => {
+        if (form.data.selling_options.length > 0) return true
+
+        setErrorMessage('Please select at least one selling option.')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return false
+    }
+
     const nextStep = () => {
         setErrorMessage(null)
 
@@ -91,6 +99,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
                 window.scrollTo({ top: 0, behavior: 'smooth' })
                 return
             }
+            if (!validateSellingOptions()) return
         }
 
         if (currentStep === 2) {
@@ -124,7 +133,7 @@ export default function SuperAdminRegisterProduct({ auth, categories = [], subCa
     // ── Submit ──────────────────────────────────────────────────────
     const handleSubmit = (e) => {
         e.preventDefault()
-        if (currentStep !== 3) return
+        if (currentStep !== 3 || !validateSellingOptions()) return
 
         form.transform((data) => {
             const images = {}

@@ -78,9 +78,14 @@ class SuperAdminProductController extends Controller
         $this->keepOnlyUploadedCatalogImages($request);
         $request->validate($this->productCatalogValidationRules(), $this->productCatalogValidationMessages());
 
-        $stored = $this->catalogImagesFromRequest($request);
-
         $options = CatalogSellingOptions::readInput($request);
+        if (empty($options)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'selling_options' => 'Please select at least one selling option.',
+            ]);
+        }
+
+        $stored = $this->catalogImagesFromRequest($request);
         $catalog = DB::transaction(function () use ($request, $stored, $options) {
             $catalog = ProductCatalog::create([
                 'brand'               => $request->brand,
