@@ -240,6 +240,7 @@ Route::post('/dashboard/super-admin/product-requests/{id}/reject', [ProductCatal
 // User Management Routes
 Route::middleware(['auth', 'session.valid', 'user.type:super_admin'])->prefix('dashboard/super-admin/users')->name('dashboard.super-admin.users.')->group(function () {
     Route::get('/', [UserController::class, 'index'])->name('index');
+    Route::post('/check-email', [UserController::class, 'checkEmail'])->name('check-email');
     Route::get('/add-admin', [UserController::class, 'createAdmin'])->name('add-admin');
     Route::get('/add-super-admin', [UserController::class, 'createSuperAdmin'])->name('add-super-admin');
     Route::get('/vendor-registration', [UserController::class, 'vendorRegistration'])->name('vendor-registration');

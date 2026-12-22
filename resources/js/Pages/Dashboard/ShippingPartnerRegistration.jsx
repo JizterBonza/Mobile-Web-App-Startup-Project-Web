@@ -1,3 +1,4 @@
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, X, AlertTriangle } from 'lucide-react'
@@ -56,6 +57,8 @@ export default function ShippingPartnerRegistration({ auth }) {
         company_service_area: '',
         company_permits: '',
     })
+    const registrationEmail = useRegistrationEmail(auth, form.data.email)
+
 
     const steps = [
         { number: 1, title: 'Account Information' },
@@ -98,6 +101,7 @@ export default function ShippingPartnerRegistration({ auth }) {
                 return
             }
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+            if (registrationEmail.blockProgress()) return
             if (!emailRegex.test(form.data.email)) {
                 setErrorMessage('Please enter a valid email address.')
                 window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -331,6 +335,7 @@ export default function ShippingPartnerRegistration({ auth }) {
                                             Email Address <span className="text-[#E20E28]">*</span>
                                         </label>
                                         <input
+                                            {...registrationEmail.props}
                                             type="email"
                                             className={`${inputClass} ${inputError(form.errors.email)}`}
                                             value={form.data.email}
@@ -338,6 +343,7 @@ export default function ShippingPartnerRegistration({ auth }) {
                                             placeholder="partner@example.com"
                                             style={{ boxShadow: 'none' }}
                                         />
+                                        {registrationEmail.feedback}
                                         <p className="mt-1 text-xs text-[#6B7280]">
                                             This email will be used for shipping partner login
                                         </p>

@@ -70,6 +70,15 @@ class UserController extends Controller
         ]);
     }
 
+    public function checkEmail(Request $request)
+    {
+        $data = $request->validate(['email' => 'required|string|max:255']);
+
+        return response()->json([
+            'exists' => DB::table('user_details')->where('email', trim($data['email']))->exists(),
+        ]);
+    }
+
     /**
      * Show the dedicated add-admin wizard (super admin only).
      */

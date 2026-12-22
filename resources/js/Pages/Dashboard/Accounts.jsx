@@ -1,3 +1,4 @@
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useState } from "react";
 import RiderZonePicker from "../../Components/RiderZonePicker";
 import { Head, useForm, router } from "@inertiajs/react";
@@ -201,6 +202,8 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
         user_type: "vendor",
         status: "active",
     });
+    const registrationEmail = useRegistrationEmail(auth, addForm.data.email)
+
 
     const editForm = useForm({
         zone_ids: [],
@@ -532,6 +535,7 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
 
     const handleAddUser = (e) => {
         e.preventDefault();
+        if (registrationEmail.blockProgress()) return;
         addForm.post(getBaseRoute(), {
             preserveScroll: true,
             onSuccess: () => addForm.reset(),
@@ -1299,18 +1303,22 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
                                         )}
                                         {modalField(
                                             "Email *",
-                                            <input
-                                                type="email"
-                                                required
-                                                className={`${inputClass} ${addForm.errors.email ? "border-red-400" : ""}`}
-                                                value={addForm.data.email}
-                                                onChange={(e) =>
-                                                    addForm.setData(
-                                                        "email",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                            />,
+                                            <>
+                                                <input
+                                                    {...registrationEmail.props}
+                                                    type="email"
+                                                    required
+                                                    className={`${inputClass} ${addForm.errors.email ? "border-red-400" : ""}`}
+                                                    value={addForm.data.email}
+                                                    onChange={(e) =>
+                                                        addForm.setData(
+                                                            "email",
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                />
+                                                {registrationEmail.feedback}
+                                            </>,
                                         )}
                                     </div>
                                     <div className="grid gap-4 sm:grid-cols-2">
