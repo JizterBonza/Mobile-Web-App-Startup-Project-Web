@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput';
 import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useState } from "react";
 import RiderZonePicker from "../../Components/RiderZonePicker";
@@ -1324,16 +1325,15 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         {modalField(
                                             "Mobile number",
-                                            <input
-                                                type="text"
+                                            <PhoneNumberInput
                                                 className={`${inputClass} ${addForm.errors.mobile_number ? "border-red-400" : ""}`}
                                                 value={
                                                     addForm.data.mobile_number
                                                 }
-                                                onChange={(e) =>
+                                                onValueChange={(value) =>
                                                     addForm.setData(
                                                         "mobile_number",
-                                                        e.target.value,
+                                                        value,
                                                     )
                                                 }
                                             />,

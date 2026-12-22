@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput';
 import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
@@ -498,12 +499,10 @@ export default function VendorRegistration({ auth, agrivets = [] }) {
                                         <label className="mb-2 block text-sm font-semibold text-[#102059]">
                                             Phone Number <span className="text-xs text-[#6B7280]">(Optional)</span>
                                         </label>
-                                        <input
-                                            type="tel"
+                                        <PhoneNumberInput
                                             className={inputClass}
                                             value={form.data.mobile_number}
-                                            onChange={(e) => form.setData('mobile_number', e.target.value)}
-                                            placeholder="+63 912 345 6789"
+                                            onValueChange={(value) => form.setData('mobile_number', value)}
                                             style={{ boxShadow: 'none'}}
                                         />
                                     </div>

@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput';
 import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
@@ -353,12 +354,10 @@ export default function ShippingPartnerRegistration({ auth }) {
                                         <label className="mb-2 block text-sm font-semibold text-[#102059]">
                                             Phone Number <span className="text-[#E20E28]">*</span>
                                         </label>
-                                        <input
-                                            type="tel"
+                                        <PhoneNumberInput
                                             className={`${inputClass} ${inputError(form.errors.mobile_number)}`}
                                             value={form.data.mobile_number}
-                                            onChange={(e) => form.setData('mobile_number', e.target.value)}
-                                            placeholder="+63 912 345 6789"
+                                            onValueChange={(value) => form.setData('mobile_number', value)}
                                             style={{ boxShadow: 'none' }}
                                         />
                                     </div>
@@ -487,12 +486,10 @@ export default function ShippingPartnerRegistration({ auth }) {
                                             <label className="mb-2 block text-sm font-semibold text-[#102059]">
                                                 Company Contact Number <span className="text-[#E20E28]">*</span>
                                             </label>
-                                            <input
-                                                type="tel"
+                                            <PhoneNumberInput
                                                 className={`${inputClass} ${inputError(form.errors.company_contact_number)}`}
                                                 value={form.data.company_contact_number}
-                                                onChange={(e) => form.setData('company_contact_number', e.target.value)}
-                                                placeholder="+63 912 345 6789"
+                                                onValueChange={(value) => form.setData('company_contact_number', value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
                                         </div>
