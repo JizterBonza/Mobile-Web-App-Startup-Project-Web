@@ -7,6 +7,7 @@ use App\Http\Controllers\AppReleaseApiController;
 use App\Http\Controllers\BreederPostController;
 use App\Http\Controllers\BreederPostCommentController;
 use App\Http\Controllers\BreederPostEngagementController;
+use App\Http\Controllers\BreederProfileController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerShopMessageController;
@@ -122,6 +123,9 @@ Route::post('/payment/webhook', [PaymentController::class, 'handleWebhook']);
 */
 
 Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+    Route::get('breeders/{breeder}', [BreederProfileController::class, 'show'])->whereNumber('breeder');
+    Route::get('breeders/{breeder}/posts', [BreederPostController::class, 'forBreeder'])->whereNumber('breeder');
+
     // Breeder mobile feed. Keep /mine before the numeric post routes.
     Route::get('breeder-posts', [BreederPostController::class, 'index']);
     Route::get('breeder-posts/mine', [BreederPostController::class, 'mine']);
