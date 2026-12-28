@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { usePage } from '@inertiajs/react'
-import { subscribePrivate } from '../echo'
+import { subscribePrivate, refreshWhileDisconnected } from '../echo'
 import { scheduleMessagingReload } from '../messaging/scheduleMessagingReload'
 
 export function useOrderUpdates(channels, props = ['orders']) {
@@ -15,6 +15,10 @@ export function useOrderUpdates(channels, props = ['orders']) {
         const releases = channelKey.split(',').map((channel) =>
             subscribePrivate(channel, { '.orders.changed': refresh }, refresh),
         )
-        return () => releases.forEach((release) => release())
+        const stop = refreshWhileDisconnected(refresh)
+        return () => {
+            stop()
+            releases.forEach((release) => release())
+        }
     }, [userId, channelKey, propKey])
 }

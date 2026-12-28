@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { usePage } from '@inertiajs/react'
-import { subscribePrivate } from '../echo'
+import { subscribePrivate, refreshWhileDisconnected } from '../echo'
 import { scheduleMessagingReload } from '../messaging/scheduleMessagingReload'
 
 export function useNotificationUpdates() {
@@ -8,8 +8,10 @@ export function useNotificationUpdates() {
     useEffect(() => {
         if (!user?.id) return undefined
         const refresh = () => scheduleMessagingReload(['headerNotifications'])
-        return subscribePrivate(`App.Models.User.${user.id}`, {
+        const release = subscribePrivate(`App.Models.User.${user.id}`, {
             '.notifications.changed': refresh,
         }, refresh)
+        const stop = refreshWhileDisconnected(refresh)
+        return () => { stop(); release() }
     }, [user?.id, user?.user_type])
 }

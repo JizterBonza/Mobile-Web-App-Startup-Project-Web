@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderShop;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 class OrderLifecycleNotificationService
@@ -70,6 +71,54 @@ class OrderLifecycleNotificationService
                 $data,
             );
         });
+    }
+
+    public function notifyShopStaff(Order $order, ?OrderShop $changedLeg = null): void
+    {
+        $legs = $changedLeg ? collect([$changedLeg]) : $order->orderShops;
+        $label = $this->orderLabel($order);
+        $update = match (true) {
+            ! $changedLeg => 'New paid order',
+            $changedLeg->wasChanged('order_status') => $changedLeg->status?->stat_description ?? 'Status updated',
+            (bool) $changedLeg->rider_id => 'Rider assigned',
+            default => 'Rider unassigned',
+        };
+
+        $notified = [];
+        foreach ($legs as $leg) {
+            $shop = $leg->shop;
+            if (! $shop?->agrivet_id) {
+                continue;
+            }
+
+            $owners = User::where('user_type', User::TYPE_OWNER_MANAGER)
+                ->where('agrivet_id', $shop->agrivet_id)->get();
+            $vendors = $shop->vendors()->where('users.user_type', User::TYPE_VENDOR)
+                ->wherePivot('agrivet_id', $shop->agrivet_id)->wherePivot('status', 'active')->get();
+
+            foreach ($owners->concat($vendors) as $staff) {
+                if (isset($notified[$staff->id]) || ! $staff->isActive()) {
+                    continue;
+                }
+
+                $vendor = $staff->user_type === User::TYPE_VENDOR;
+                $url = $vendor
+                    ? route('dashboard.vendor', ['tab' => 'orders', 'order' => $order->id, 'shop' => $shop->id], false)
+                    : route('dashboard.owner-manager.orders', ['order' => $order->id], false);
+
+                Notification::createForUser(
+                    $staff->id,
+                    $changedLeg ? 'shop_order_updated' : 'shop_order_paid',
+                    $update,
+                    "Order {$label} at {$shop->shop_name}: {$update}.",
+                    Notification::CATEGORY_ORDER,
+                    $order,
+                    ['order_id' => $order->id, 'shop_id' => $shop->id],
+                    $url,
+                );
+                $notified[$staff->id] = true;
+            }
+        }
     }
 
     public function notifyOrderPickedUp(int $orderShopId, int $riderId): void

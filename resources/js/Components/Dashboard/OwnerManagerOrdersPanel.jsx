@@ -28,8 +28,10 @@ export default function OwnerManagerOrdersPanel({
   canPerformOrderActions = true,
   subtitle = "Manage and track all customer orders",
 }) {
-  const [activeSection, setActiveSection] = useState('new')
-  const [expandedOrders, setExpandedOrders] = useState(() => new Set())
+  const requestedId = new URLSearchParams(window.location.search).get('order')
+  const requestedOrder = initialOrders.find(order => String(order.id) === requestedId)
+  const [activeSection, setActiveSection] = useState(() => requestedOrder?.status ?? 'new')
+  const [expandedOrders, setExpandedOrders] = useState(() => new Set(requestedOrder ? [requestedOrder.orderNumber] : []))
   const [showDeclineModal, setShowDeclineModal] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState(null)
   const [declineReason, setDeclineReason] = useState('')
@@ -46,6 +48,10 @@ export default function OwnerManagerOrdersPanel({
     setOrders(initialOrders)
   }, [initialOrders])
 
+
+  useEffect(() => {
+    document.getElementById('notification-order')?.scrollIntoView({ block: 'center' })
+  }, [])
 
   const sections = [
     { id: "new", label: "New Orders", icon: Package, color: "#E20E28" },
@@ -423,6 +429,7 @@ export default function OwnerManagerOrdersPanel({
 
     return (
       <div
+        id={order === requestedOrder ? 'notification-order' : undefined}
         key={order.orderNumber}
         className="bg-white rounded-lg border border-[#E5E7EB] overflow-hidden"
       >
