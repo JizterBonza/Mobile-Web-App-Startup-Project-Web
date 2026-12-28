@@ -706,6 +706,10 @@ function newOptionRows(options = []) {
   }))
 }
 
+function showListingErrors(errors) {
+  window.alert(['Please correct the product details before saving.', ...Object.values(errors).flat()].join('\n'))
+}
+
 function listingPayload(data, hasOptions) {
   if (!hasOptions) {
     return { item_price: data.price, item_quantity: data.stock, reorder_level: data.reorderLevel }
@@ -782,12 +786,12 @@ function ListingOptionsFields({ options, data, setData }) {
   const method = data.stockMethod ?? 'separate'
   const unit = options.find(option => option.id === selected[0]?.catalog_option_id)?.amount_unit
 
-  function field(label, value, onChange, step) {
+  function field(label, value, onChange, step, required = true) {
     return (
       <label className="grid min-w-0 gap-1 text-xs font-semibold text-[#102059]">
         {label}
         <input className="w-full min-w-0 rounded-lg border border-[#E5E7EB] p-2 text-sm font-normal" type="number" min="0" step={step}
-          value={value ?? ''} onChange={event => onChange(event.target.value)} />
+          required={required} value={value ?? ''} onChange={event => onChange(event.target.value)} />
       </label>
     )
   }
@@ -818,7 +822,7 @@ function ListingOptionsFields({ options, data, setData }) {
           {field(unit ? 'Shared stock (' + unit + ')' : 'Shared stock', data.sharedStock,
             value => setData({ ...data, sharedStock: value }), '0.0001')}
           {field('Shared reorder level', data.sharedReorder,
-            value => setData({ ...data, sharedReorder: value }), '0.0001')}
+            value => setData({ ...data, sharedReorder: value }), '0.0001', false)}
         </div>
       )}
       {options.map(option => {
@@ -849,7 +853,7 @@ function ListingOptionsFields({ options, data, setData }) {
             {row && <div className="mt-2 grid gap-2 sm:grid-cols-3">
               {field('Price (₱)', row.price, value => change('price', value), '0.01')}
               {method === 'separate' && field('Stock quantity', row.stock_quantity, value => change('stock_quantity', value), '1')}
-              {method === 'separate' && field('Reorder level', row.reorder_level, value => change('reorder_level', value), '1')}
+              {method === 'separate' && field('Reorder level', row.reorder_level, value => change('reorder_level', value), '1', false)}
             </div>}
           </div>
         )
@@ -1421,13 +1425,11 @@ export default function AgrivetStoreInformation({
   }
 
   const hasCatalogOptions = Boolean(selectedCatalogProduct?.selling_options?.length)
-  const handleSaveListing = () => {
-    if (
-      !selectedCatalogProduct ||
-      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
-      !storeListingUrl
-    ) {
-      return
+  const handleSaveListing = (event) => {
+    event.preventDefault()
+    if (!selectedCatalogProduct || !storeListingUrl) return
+    if (hasCatalogOptions && !listingFormData.options?.length) {
+      return window.alert('Select at least one selling option.')
     }
 
     router.post(
@@ -1438,6 +1440,7 @@ export default function AgrivetStoreInformation({
       },
       {
         preserveScroll: true,
+        onError: showListingErrors,
         onSuccess: () => {
           closeAddProductModal()
           showSuccess('storeEdit', selectedCatalogProduct.productName)
@@ -1484,8 +1487,12 @@ export default function AgrivetStoreInformation({
   const catalogOptionsFor = listing => listing?.isBundle ? [] :
     registeredProducts.find(product => String(product.id) === String(listing?.productCatalogId))?.selling_options ?? []
   const editCatalogOptions = catalogOptionsFor(selectedListingDetail)
-  const handleSaveListingEdit = () => {
+  const handleSaveListingEdit = (event) => {
+    event.preventDefault()
     if (!selectedListingDetail) return
+    if (editCatalogOptions.length && !editListingFormData.options?.length) {
+      return window.alert('Select at least one selling option.')
+    }
 
     const nextStock = Number(editListingFormData.stock)
     if (
@@ -1493,7 +1500,7 @@ export default function AgrivetStoreInformation({
       selectedListingDetail.canRestock === false &&
       nextStock > Number(selectedListingDetail.stock)
     ) {
-      return
+      return window.alert('This product is disabled in the catalog and cannot be restocked.')
     }
 
     updateListingItem(
@@ -1505,7 +1512,8 @@ export default function AgrivetStoreInformation({
         setIsEditingListing(false)
         setShowProductDetailModal(false)
         setSelectedListingDetail(null)
-      }
+      },
+      { onError: showListingErrors }
     )
   }
 
@@ -3740,10 +3748,11 @@ export default function AgrivetStoreInformation({
                       </div>
                     </div>
 
+                    <form id="add-listing" onSubmit={handleSaveListing}>
                     {hasCatalogOptions ? (
                       <ListingOptionsFields options={selectedCatalogProduct.selling_options} data={listingFormData} setData={setListingFormData} />
-                    ) : null}
-                    <div className={hasCatalogOptions ? "hidden" : "space-y-4"}>
+                    ) : (
+                    <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
@@ -3753,6 +3762,7 @@ export default function AgrivetStoreInformation({
                             type="number"
                             min="0"
                             step="0.01"
+                            required
                             value={listingFormData.price}
                             onChange={(e) =>
                               setListingFormData({ ...listingFormData, price: e.target.value })
@@ -3768,6 +3778,7 @@ export default function AgrivetStoreInformation({
                           <input
                             type="number"
                             min="0"
+                            required
                             value={listingFormData.stock}
                             onChange={(e) =>
                               setListingFormData({ ...listingFormData, stock: e.target.value })
@@ -3786,6 +3797,7 @@ export default function AgrivetStoreInformation({
                           <input
                             type="number"
                             min="0"
+                            required
                             value={listingFormData.reorderLevel}
                             onChange={(e) =>
                               setListingFormData({ ...listingFormData, reorderLevel: e.target.value })
@@ -3796,6 +3808,8 @@ export default function AgrivetStoreInformation({
                         </div>
                       </div>
                     </div>
+                    )}
+                    </form>
                   </div>
                 )}
               </div>
@@ -3810,12 +3824,9 @@ export default function AgrivetStoreInformation({
                     Cancel
                   </button>
                   <button
-                    type="button"
-                    onClick={handleSaveListing}
-                    disabled={
-                      (!hasCatalogOptions && (!listingFormData.price || !listingFormData.stock || !listingFormData.reorderLevel)) ||
-                      !storeListingUrl
-                    }
+                    type="submit"
+                    form="add-listing"
+                    disabled={!storeListingUrl}
                     className="px-6 py-2.5 bg-[#102059] text-white rounded-lg hover:bg-[#244693] transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Add Product
@@ -4078,6 +4089,7 @@ export default function AgrivetStoreInformation({
                   />
                 </div>
 
+                <form id="edit-listing" onSubmit={handleSaveListingEdit}>
                 {isEditingListing && editCatalogOptions.length > 0 && (
                   <ListingOptionsFields options={editCatalogOptions} data={editListingFormData} setData={setEditListingFormData} />
                 )}
@@ -4092,6 +4104,7 @@ export default function AgrivetStoreInformation({
                       </label>
                       <input
                         type="number"
+                        required min="0" step="0.01"
                         value={isEditingListing ? editListingFormData.price : selectedListingDetail.price}
                         onChange={(e) =>
                           setEditListingFormData({ ...editListingFormData, price: e.target.value })
@@ -4110,6 +4123,7 @@ export default function AgrivetStoreInformation({
                       </label>
                       <input
                         type="number"
+                        required min="0"
                         value={isEditingListing ? editListingFormData.stock : selectedListingDetail.stock}
                         onChange={(e) => {
                           const value = e.target.value
@@ -4140,6 +4154,7 @@ export default function AgrivetStoreInformation({
                       </label>
                       <input
                         type="number"
+                        required min="0"
                         value={
                           isEditingListing
                             ? editListingFormData.reorderLevel
@@ -4159,6 +4174,7 @@ export default function AgrivetStoreInformation({
                   </div>
                 )}
 
+                </form>
                 {selectedListingDetail.isBundle && (
                   <div>
                     <label className="text-xs font-semibold text-[#102059] uppercase tracking-wider block mb-2">
@@ -4259,8 +4275,8 @@ export default function AgrivetStoreInformation({
                         Cancel
                       </button>
                       <button
-                        type="button"
-                        onClick={handleSaveListingEdit}
+                        type="submit"
+                        form="edit-listing"
                         className="px-6 py-2.5 bg-[#102059] text-white rounded-lg hover:bg-[#244693] transition-colors text-sm font-medium"
                       >
                         Save Changes

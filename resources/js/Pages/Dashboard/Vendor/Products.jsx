@@ -3,6 +3,16 @@ import { useForm, router } from '@inertiajs/react'
 import VendorKlasmeytLayout from '../../../Layouts/VendorKlasmeytLayout'
 import { storageUrl } from '../../../utils/storageUrl'
 
+function promptProductErrors(errors) {
+  const messages = [...new Set(Object.values(errors).flat())]
+  window.alert(['Please correct the product details before saving.', ...messages].join('\n'))
+}
+
+function showProductError(form, field, message) {
+  form.setError(field, message)
+  promptProductErrors({ [field]: message })
+}
+
 export default function Products({ auth, products = [], shop, flash, stockImages = [], categories = [], subCategories = [] }) {
   const [showAddModal, setShowAddModal] = useState(false)
   const [showAddModalAnimation, setShowAddModalAnimation] = useState(false)
@@ -251,7 +261,7 @@ export default function Products({ auth, products = [], shop, flash, stockImages
     const hasStockImages = selectedStockImages && selectedStockImages.length > 0
     
     if (!hasUploadedImages && !hasStockImages) {
-      addForm.setError('item_images', 'At least one product image is required.')
+      showProductError(addForm, 'item_images', 'At least one product image is required.')
       return
     }
     
@@ -261,6 +271,7 @@ export default function Products({ auth, products = [], shop, flash, stockImages
       stock_image_urls: selectedStockImages,
     }))
     addForm.post('/dashboard/vendor/products', {
+      onError: promptProductErrors,
       preserveScroll: true,
       forceFormData: true,
       onSuccess: () => {
@@ -329,21 +340,21 @@ export default function Products({ auth, products = [], shop, flash, stockImages
     
     // Validate that at least one image exists (existing, new upload, or stock)
     if (!hasExistingImages && !hasNewImages && !hasNewStockImages) {
-      editForm.setError('item_images', 'At least one product image is required.')
+      showProductError(editForm, 'item_images', 'At least one product image is required.')
       return
     }
     
     // Ensure all required fields have values - validate before submission
     if (!currentData.item_name || String(currentData.item_name).trim() === '') {
-      editForm.setError('item_name', 'The item name field is required.')
+      showProductError(editForm, 'item_name', 'The item name field is required.')
       return
     }
-    if (!currentData.item_price || currentData.item_price === '' || currentData.item_price == null) {
-      editForm.setError('item_price', 'The item price field is required.')
+    if (currentData.item_price === '' || currentData.item_price == null) {
+      showProductError(editForm, 'item_price', 'The item price field is required.')
       return
     }
-    if (!currentData.item_quantity || currentData.item_quantity === '' || currentData.item_quantity == null) {
-      editForm.setError('item_quantity', 'The item quantity field is required.')
+    if (currentData.item_quantity === '' || currentData.item_quantity == null) {
+      showProductError(editForm, 'item_quantity', 'The item quantity field is required.')
       return
     }
     
@@ -378,10 +389,7 @@ export default function Products({ auth, products = [], shop, flash, stockImages
         })
         closeEditModal()
       },
-      onError: (errors) => {
-        // Errors will be displayed automatically by Inertia
-        console.error('Update product errors:', errors)
-      },
+      onError: promptProductErrors,
     })
   }
 
@@ -879,7 +887,7 @@ export default function Products({ auth, products = [], shop, flash, stockImages
                     <span>&times;</span>
                   </button>
                 </div>
-                <form onSubmit={handleUpdateProduct} noValidate>
+                  <form onSubmit={handleUpdateProduct}>
                   <div className="modal-body">
                     <div className="form-group">
                       <label>Product Name <span className="text-danger">*</span></label>
