@@ -47,6 +47,49 @@ class OrderStatusHistoryTest extends TestCase
             ->zeroOrMoreTimes();
     }
 
+    public function test_paid_shop_notifications_and_order_updates_are_scoped_to_staff(): void
+    {
+        Event::fake([\App\Events\OrdersChanged::class, \App\Events\NotificationsChanged::class]);
+        Schema::create('agrivets', function (Blueprint $table) {
+            $table->id();
+            $table->string('status');
+        });
+        DB::table('agrivets')->insert(['id' => 10, 'status' => 'active']);
+        [, , $id, $leg] = $this->makeOrder(1);
+        DB::table('shops')->where('id', $leg->shop_id)->update(['agrivet_id' => 10]);
+        $owner = $this->makeUser(User::TYPE_OWNER_MANAGER);
+        $owner->forceFill(['agrivet_id' => 10])->save();
+        $vendor = $this->makeUser(User::TYPE_VENDOR);
+        $other = $this->makeUser(User::TYPE_VENDOR);
+        foreach ([$vendor, $other] as $user) {
+            DB::table('agrivet_vendor')->insert([
+                'vendor_id' => $user->id, 'shop_id' => $leg->shop_id, 'agrivet_id' => 10,
+                'status' => $user === $vendor ? 'active' : 'inactive',
+            ]);
+        }
+
+        $detail = $leg->order->orderDetail;
+        $detail->update(['payment_status' => 'paid']);
+        $detail->update(['payment_status' => 'paid']);
+        $this->assertDatabaseCount('notifications', 2);
+        Event::assertDispatchedTimes(\App\Events\NotificationsChanged::class, 2);
+        Event::assertDispatched(\App\Events\OrdersChanged::class, function ($event) use ($leg, $id) {
+            $channels = collect($event->broadcastOn())->pluck('name');
+            return $channels->contains('private-shop.'.$leg->shop_id)
+                && $channels->contains('private-agrivet-orders.10')
+                && $event->broadcastWith() === ['new_order_id' => $id];
+        });
+        foreach ([[$owner, "/dashboard/owner-manager/orders?order={$id}"], [$vendor, "/dashboard/vendor?tab=orders&order={$id}&shop={$leg->shop_id}"]] as [$staff, $url]) {
+            $notification = Notification::where('user_id', $staff->id)->sole();
+            $this->actingAs($staff)->post("/dashboard/notifications/{$notification->id}/open")->assertRedirect($url);
+            $this->assertTrue($notification->refresh()->read);
+        }
+
+        $leg->update(['order_status' => 2]);
+        $this->assertSame(2, Notification::where('type', 'shop_order_updated')->count());
+        $this->assertDatabaseMissing('notifications', ['user_id' => $other->id]);
+    }
+
     public function test_rider_pickup_is_logged_per_shop_and_is_idempotent(): void
     {
         [$customer, $rider, $orderId, $orderShop] = $this->makeOrder(4);
@@ -2066,6 +2109,7 @@ class OrderStatusHistoryTest extends TestCase
             $table->string('shipping_address')->nullable();
             $table->decimal('shipping_fee', 10, 2)->default(0);
             $table->string('payment_method')->default('COD');
+            $table->string('payment_status')->default('pending');
             $table->timestamps();
         });
         Schema::create('orders', function (Blueprint $table) {

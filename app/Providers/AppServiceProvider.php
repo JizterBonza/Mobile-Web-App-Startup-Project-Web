@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\OrderItem;
 use App\Models\OrderShop;
+use App\Services\OrderLifecycleNotificationService;
 use App\Services\OrderRealtimeService;
 use App\Services\ShopWalletService;
 use Illuminate\Support\ServiceProvider;
@@ -33,17 +34,22 @@ class AppServiceProvider extends ServiceProvider
 
         OrderShop::updated(function (OrderShop $leg) {
             if ($leg->wasChanged(['order_status', 'rider_id'])) {
+                $order = Order::find($leg->order_id);
+                if ($order?->orderDetail?->payment_status === 'paid') {
+                    app(OrderLifecycleNotificationService::class)->notifyShopStaff($order, $leg);
+                }
                 app(OrderRealtimeService::class)->shopOrder((int) $leg->order_id, [$leg->getOriginal('rider_id')]);
             }
         });
 
         OrderDetail::updated(function (OrderDetail $detail) {
-            $orderId = Order::query()->where('order_detail_id', $detail->id)->value('id');
-            if ($orderId) {
-                app(OrderRealtimeService::class)->shopOrder(
-                    (int) $orderId,
-                    newlyVisible: $detail->wasChanged('payment_status') && $detail->payment_status === 'paid',
-                );
+            $order = Order::where('order_detail_id', $detail->id)->first();
+            if ($order) {
+                $paid = $detail->wasChanged('payment_status') && $detail->payment_status === 'paid';
+                if ($paid) {
+                    app(OrderLifecycleNotificationService::class)->notifyShopStaff($order->setRelation('orderDetail', $detail));
+                }
+                app(OrderRealtimeService::class)->shopOrder((int) $order->id, newlyVisible: $paid);
             }
         });
 

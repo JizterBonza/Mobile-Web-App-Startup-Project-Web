@@ -144,7 +144,7 @@ class AgrivetController extends Controller
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|max:255|unique:user_details,email',
             'password' => 'required|string|min:6|confirmed',
-            'phone_number' => 'required|string|max:30',
+            'phone_number' => 'required|string|digits:11|starts_with:09',
             'agrivet_name' => 'required|string|max:150',
             'description' => 'nullable|string',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',

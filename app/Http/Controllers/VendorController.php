@@ -62,7 +62,7 @@ class VendorController extends Controller
     /**
      * Get the vendor's Shop with its Agrivet loaded.
      */
-    private function getVendorShopWithAgrivet()
+    private function getVendorShopWithAgrivet(?int $shopId = null)
     {
         $user = auth()->user();
 
@@ -75,7 +75,7 @@ class VendorController extends Controller
             $query->wherePivot('status', 'active');
         }, 'shops.agrivet']);
 
-        return $vendor->shops->first(fn (Shop $shop) => $shop->agrivetIsActive());
+        return $vendor->shops->first(fn (Shop $shop) => ($shopId === null || (int) $shop->id === $shopId) && $shop->agrivetIsActive());
     }
 
     /**
@@ -83,7 +83,7 @@ class VendorController extends Controller
      */
     public function index()
     {
-        $shop = $this->getVendorShopWithAgrivet();
+        $shop = $this->getVendorShopWithAgrivet(request()->integer('shop') ?: null);
 
         if (! $shop || ! $shop->agrivet) {
             return Inertia::render('Dashboard/AgrivetStoreInformation', [

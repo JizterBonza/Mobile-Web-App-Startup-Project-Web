@@ -66,6 +66,16 @@ export function setRealtimeUser(user) {
     client.setUser(user);
     window.Echo = client.getEcho();
 }
+export function refreshWhileDisconnected(refresh) {
+    const timer = window.setInterval(() => {
+        const connection = client.getEcho()?.connector?.pusher?.connection
+        if (document.visibilityState === 'visible' && navigator.onLine && connection?.state !== 'connected') {
+            refresh()
+        }
+    }, 15000)
+    return () => window.clearInterval(timer)
+}
+
 export const subscribePrivate = (name, handlers, recover) => client.subscribe(name, handlers, recover);
 export const recoverRealtime = () => client.recover();
 export function stopRealtime() {

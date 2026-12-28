@@ -357,7 +357,7 @@ export function DashboardHeader({
                                                 type="button"
                                                 onClick={() => {
                                                     setShowNotifications(false)
-                                                    router.post(`/dashboard/notifications/${item.id}/open`)
+                                                    router.post(`/dashboard/notifications/${item.id}/open`, {}, { preserveState: false })
                                                 }}
                                                 className="block w-full p-4 text-left transition-colors hover:bg-[#F9FAFB]"
                                             >

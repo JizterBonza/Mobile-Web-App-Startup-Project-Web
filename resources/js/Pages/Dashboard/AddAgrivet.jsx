@@ -1,3 +1,5 @@
+import PhoneNumberInput from './PhoneNumberInput'
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, Upload, X } from 'lucide-react'
@@ -169,6 +171,8 @@ export default function AddAgrivet({ auth, zones = [], flash }) {
         })
     }
 
+    const registrationEmail = useRegistrationEmail(auth, form.data.email)
+
     const handleSubmit = (e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -220,6 +224,8 @@ export default function AddAgrivet({ auth, zones = [], flash }) {
             e.preventDefault()
             e.stopPropagation()
         }
+
+        if (currentStep === 1 && registrationEmail.blockProgress()) return
 
         if (currentStep < 4) {
             const errors = validateAgrivetStep(currentStep, form.data, operatingDays)
@@ -453,17 +459,19 @@ export default function AddAgrivet({ auth, zones = [], flash }) {
                                                 Email <span className="text-[#E20E28]">*</span>
                                             </label>
                                             <input
+                                                {...registrationEmail.props}
                                                 id="email"
                                                 type="email"
                                                 maxLength={255}
                                                 autoComplete="email"
                                                 placeholder="name@example.com"
-                                                aria-invalid={Boolean(issue('email'))}
+                                                aria-invalid={registrationEmail.props['aria-invalid'] || Boolean(issue('email'))}
                                                 className={fieldClass('email')}
                                                 value={form.data.email}
                                                 onChange={(e) => updateField('email', e.target.value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
+                                            {registrationEmail.feedback}
                                             {fieldHelp('email')}
                                         </div>
                                         <div className="grid gap-4 md:grid-cols-2">
@@ -505,17 +513,13 @@ export default function AddAgrivet({ auth, zones = [], flash }) {
                                             <label className="mb-2 block text-xs text-[#6B7280]" htmlFor="phone_number">
                                                 Phone Number <span className="text-[#E20E28]">*</span>
                                             </label>
-                                            <input
+                                            <PhoneNumberInput
                                                 id="phone_number"
-                                                type="tel"
-                                                inputMode="tel"
-                                                maxLength={30}
                                                 autoComplete="tel"
-                                                placeholder="09171234567"
                                                 aria-invalid={Boolean(issue('phone_number'))}
                                                 className={fieldClass('phone_number')}
                                                 value={form.data.phone_number}
-                                                onChange={(e) => updateField('phone_number', e.target.value)}
+                                                onValueChange={(value) => updateField('phone_number', value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
                                             {fieldHelp('phone_number')}

@@ -1602,16 +1602,15 @@ export default function Accounts({ auth, users = [], zones = [], flash }) {
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         {modalField(
                                             "Mobile number",
-                                            <input
-                                                type="text"
+                                            <PhoneNumberInput
                                                 className={`${inputClass} ${editForm.errors.mobile_number ? "border-red-400" : ""}`}
                                                 value={
                                                     editForm.data.mobile_number
                                                 }
-                                                onChange={(e) =>
+                                                onValueChange={(value) =>
                                                     editForm.setData(
                                                         "mobile_number",
-                                                        e.target.value,
+                                                        value,
                                                     )
                                                 }
                                             />,

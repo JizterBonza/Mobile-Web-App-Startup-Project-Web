@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SaveBreederPostRequest;
 use App\Http\Resources\BreederPostResource;
 use App\Models\BreederPost;
+use App\Models\User;
 use App\Services\BreederFeedService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,19 @@ class BreederPostController extends Controller
         if (($data['feed'] ?? 'all') === 'following') {
             $query->whereHas('author.breederFollowers', fn ($follows) => $follows->where('follower_id', $request->user()->id));
         }
+
+        return $this->page($request, $query, $data, 'published_at');
+    }
+
+    public function forBreeder(Request $request, User $breeder): JsonResponse
+    {
+        abort_unless($breeder->isActiveBreeder(), 404, 'Breeder not found.');
+
+        $data = $request->validate([
+            'cursor' => 'sometimes|string|max:2048',
+            'per_page' => 'sometimes|integer|min:1|max:50',
+        ]);
+        $query = $this->feed->query($request->user())->visible()->where('breeder_id', $breeder->id);
 
         return $this->page($request, $query, $data, 'published_at');
     }
