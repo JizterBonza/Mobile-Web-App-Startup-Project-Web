@@ -666,11 +666,10 @@ export default function UserManagement({ auth, users = [], flash }) {
                     <div className="col-md-6">
                       <div className="form-group">
                         <label>Mobile Number</label>
-                        <input
-                          type="text"
+                        <PhoneNumberInput
                           className={`form-control ${editForm.errors.mobile_number ? 'is-invalid' : ''}`}
                           value={editForm.data.mobile_number}
-                          onChange={(e) => editForm.setData('mobile_number', e.target.value)}
+                          onValueChange={(value) => editForm.setData('mobile_number', value)}
                         />
                         {editForm.errors.mobile_number && (
                           <div className="invalid-feedback">{editForm.errors.mobile_number}</div>

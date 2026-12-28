@@ -436,7 +436,7 @@ class UserController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|string|email|max:255|unique:user_details,email,' . $user->user_detail_id,
-            'mobile_number' => 'nullable|string|max:20',
+            'mobile_number' => 'nullable|string|digits:11',
             'password' => 'nullable|string|min:6|confirmed',
             'username' => 'nullable|string|max:100|unique:user_credentials,username,' . $user->user_credential_id,
             'user_type' => ['required', 'string', 'in:' . implode(',', $allowedUserTypes)],
