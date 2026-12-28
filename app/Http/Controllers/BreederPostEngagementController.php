@@ -63,7 +63,7 @@ class BreederPostEngagementController extends Controller
     {
         $data = DB::transaction(function () use ($request, $breeder, $following) {
             $target = User::query()->lockForUpdate()->findOrFail($breeder->id);
-            abort_unless($target->isActive() && $target->user_type === User::TYPE_BREEDER, 404, 'Breeder not found.');
+            abort_unless($target->isActiveBreeder(), 404, 'Breeder not found.');
             if ((int) $target->id === (int) $request->user()->id) {
                 throw ValidationException::withMessages(['breeder' => 'You cannot follow your own account.']);
             }

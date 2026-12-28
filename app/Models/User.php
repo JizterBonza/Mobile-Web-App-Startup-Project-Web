@@ -162,6 +162,11 @@ class User extends Authenticatable
         return $this->accountStatusIsActive() && $this->organizationAllowsAccess();
     }
 
+    public function isActiveBreeder(): bool
+    {
+        return $this->user_type === self::TYPE_BREEDER && $this->isActive();
+    }
+
     /**
      * Status shown to admins. An active account can be inactive because of its business status.
      */
