@@ -1,4 +1,5 @@
 import PhoneNumberInput from './PhoneNumberInput'
+import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, Upload, X } from 'lucide-react'
@@ -147,6 +148,8 @@ export default function AddFarm({ auth, zones = [], flash }) {
         return null
     }
 
+    const registrationEmail = useRegistrationEmail(auth, form.data.email)
+
     const handleSubmit = (e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -234,6 +237,8 @@ export default function AddFarm({ auth, zones = [], flash }) {
         }
         setErrorMessage(null)
         setErrorTitle('Required')
+
+        if (currentStep === 1 && registrationEmail.blockProgress()) return
 
         if (currentStep === 1 && form.data.phone_number.length !== 11) {
             showFormError('Required', 'Phone number must contain exactly 11 digits.', 1)
@@ -450,6 +455,7 @@ export default function AddFarm({ auth, zones = [], flash }) {
                                                 Email <span className="text-[#E20E28]">*</span>
                                             </label>
                                             <input
+                                                {...registrationEmail.props}
                                                 id="email"
                                                 type="email"
                                                 required
@@ -458,6 +464,7 @@ export default function AddFarm({ auth, zones = [], flash }) {
                                                 onChange={(e) => form.setData('email', e.target.value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
+                                            {registrationEmail.feedback}
                                             {form.errors.email && (
                                                 <p className="mt-1 text-xs text-red-600">{form.errors.email}</p>
                                             )}
