@@ -128,6 +128,13 @@ class DashboardController extends Controller
         // Allocate checkout charges by merchandise value, including across Agrivets.
         $buyerOrders = $this->ownerManagerSalesItemsQuery($shopIds, $start, $end)
             ->select('orders.user_id', 'order_details.total_amount')
+            ->selectSub(
+                DB::table('payments')
+                    ->whereColumn('payments.order_id', 'orders.id')
+                    ->where('payments.status', 'paid')
+                    ->selectRaw('SUM(payments.amount)'),
+                'paid_amount',
+            )
             ->selectRaw('SUM(order_items.quantity * order_items.price_at_purchase) as merchandise')
             ->selectRaw('COUNT(*) as eligible_lines')
             ->selectSub(
@@ -153,8 +160,8 @@ class DashboardController extends Controller
                 DB::raw('COUNT(*) as total_orders'),
             )
             ->selectRaw('SUM(ROUND(COALESCE(
-                1.0 * total_amount * merchandise / NULLIF(checkout_merchandise, 0),
-                1.0 * total_amount * eligible_lines / checkout_lines,
+                1.0 * COALESCE(NULLIF(paid_amount, 0), total_amount) * merchandise / NULLIF(checkout_merchandise, 0),
+                1.0 * COALESCE(NULLIF(paid_amount, 0), total_amount) * eligible_lines / checkout_lines,
                 merchandise
             ), 2)) as total_spent')
             ->groupBy('buyer_orders.user_id', 'user_details.first_name', 'user_details.last_name')
