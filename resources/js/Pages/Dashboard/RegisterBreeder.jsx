@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput'
 import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
@@ -164,7 +165,7 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
             if (form.data.password.length < 6) return 'Password must be at least 6 characters.'
             if (!form.data.password_confirmation) return 'Confirm the password.'
             if (form.data.password !== form.data.password_confirmation) return 'Password and confirm password must match.'
-            if (!form.data.phone_number.trim()) return 'Phone number is required.'
+            if (form.data.phone_number.length !== 11) return 'Phone number must contain exactly 11 digits.'
         }
         if (step === 2) {
             if (!form.data.gamefarm_name.trim()) return 'Gamefarm name is required.'
@@ -412,12 +413,11 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
                                     <label className={labelClass} htmlFor="phone_number">
                                         Phone Number <span className="text-[#E20E28]">*</span>
                                     </label>
-                                    <input
+                                    <PhoneNumberInput
                                         id="phone_number"
-                                        type="tel"
                                         className={inputClass}
                                         value={form.data.phone_number}
-                                        onChange={(e) => form.setData('phone_number', e.target.value)}
+                                        onValueChange={(value) => form.setData('phone_number', value)}
                                     />
                                     {fieldError(form.errors, 'phone_number') && (
                                         <p className="mt-1 text-xs text-red-600">{fieldError(form.errors, 'phone_number')}</p>

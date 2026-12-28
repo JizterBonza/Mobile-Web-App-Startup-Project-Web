@@ -47,7 +47,7 @@ class BreederController extends Controller
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|max:255|unique:user_details,email',
             'password' => 'required|string|min:6|confirmed',
-            'phone_number' => 'required|string|max:30',
+            'phone_number' => 'required|string|digits:11',
             'gamefarm_name' => 'required|string|max:150',
             'bloodlines' => 'nullable|string|max:5000',
             'logo' => 'nullable|file|mimes:jpeg,jpg,png|max:5120',

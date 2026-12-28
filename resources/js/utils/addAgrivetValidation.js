@@ -8,7 +8,7 @@ export const AGRIVET_FIELD_GUIDE = {
     email: 'Required. A valid email up to 255 characters. This becomes the owner/manager login and must not already be registered.',
     password: 'Required. At least 6 characters. This is the password for the owner/manager login.',
     password_confirmation: 'Required. Must match the password exactly.',
-    phone_number: 'Required. Philippine mobile number: 09XXXXXXXXX or +639XXXXXXXXX.',
+    phone_number: 'Required. Enter 11 digits starting with 09.',
     agrivet_name: 'Required. Business name, 2 to 150 characters.',
     description: 'Optional. Describe the products and services. Leave blank if you have nothing to add.',
     logo: 'Optional. JPG, PNG, GIF, or WEBP, up to 5MB.',
@@ -73,18 +73,7 @@ function requiredTextError(value, label, { max, min = 1 }) {
 }
 
 export function phoneNumberError(value) {
-    const raw = String(value || '').trim()
-    if (!raw) return 'Phone number is required. Use 09XXXXXXXXX or +639XXXXXXXXX.'
-    if (raw.length > 30) return 'Phone number must be 30 characters or fewer.'
-    if (!/^[+\d][\d\s()-]*$/.test(raw)) {
-        return 'Phone number can only contain digits, spaces, +, -, and parentheses.'
-    }
-    const digits = raw.replace(/\D/g, '')
-    const local = digits.startsWith('63') ? `0${digits.slice(2)}` : digits
-    if (!/^09\d{9}$/.test(local)) {
-        return 'Enter a valid Philippine mobile number, such as 09171234567 or +639171234567.'
-    }
-    return null
+    return /^09\d{9}$/.test(value) ? null : 'Enter an 11-digit mobile number starting with 09.'
 }
 
 function emailError(value) {

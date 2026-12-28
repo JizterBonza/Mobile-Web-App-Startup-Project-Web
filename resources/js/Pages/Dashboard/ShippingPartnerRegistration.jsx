@@ -101,6 +101,11 @@ export default function ShippingPartnerRegistration({ auth }) {
                 window.scrollTo({ top: 0, behavior: 'smooth' })
                 return
             }
+            if (form.data.mobile_number.length !== 11) {
+                setErrorMessage('Phone number must contain exactly 11 digits.')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                return
+            }
             const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
             if (registrationEmail.blockProgress()) return
             if (!emailRegex.test(form.data.email)) {
@@ -121,6 +126,11 @@ export default function ShippingPartnerRegistration({ auth }) {
         }
 
         if (currentStep === 2) {
+            if (form.data.company_contact_number.length !== 11) {
+                setErrorMessage('Company contact number must contain exactly 11 digits.')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+                return
+            }
             if (
                 !form.data.company_name ||
                 !form.data.company_address ||

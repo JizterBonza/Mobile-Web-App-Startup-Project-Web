@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput'
 import { useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, Upload, X } from 'lucide-react'
@@ -505,17 +506,13 @@ export default function AddAgrivet({ auth, zones = [], flash }) {
                                             <label className="mb-2 block text-xs text-[#6B7280]" htmlFor="phone_number">
                                                 Phone Number <span className="text-[#E20E28]">*</span>
                                             </label>
-                                            <input
+                                            <PhoneNumberInput
                                                 id="phone_number"
-                                                type="tel"
-                                                inputMode="tel"
-                                                maxLength={30}
                                                 autoComplete="tel"
-                                                placeholder="09171234567"
                                                 aria-invalid={Boolean(issue('phone_number'))}
                                                 className={fieldClass('phone_number')}
                                                 value={form.data.phone_number}
-                                                onChange={(e) => updateField('phone_number', e.target.value)}
+                                                onValueChange={(value) => updateField('phone_number', value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
                                             {fieldHelp('phone_number')}

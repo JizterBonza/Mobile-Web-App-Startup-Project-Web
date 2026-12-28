@@ -1,3 +1,4 @@
+import PhoneNumberInput from './PhoneNumberInput'
 import { useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
 import { ArrowLeft, Check, Upload, X } from 'lucide-react'
@@ -183,8 +184,8 @@ export default function AddFarm({ auth, zones = [], flash }) {
             showFormError('Required', 'Password and confirmation do not match.', 1)
             return
         }
-        if (form.data.phone_number.trim().length > 30) {
-            showFormError('Required', 'Phone number must be 30 characters or fewer.', 1)
+        if (form.data.phone_number.length !== 11) {
+            showFormError('Required', 'Phone number must contain exactly 11 digits.', 1)
             return
         }
         if (form.data.street.trim().length > 255) {
@@ -233,6 +234,11 @@ export default function AddFarm({ auth, zones = [], flash }) {
         }
         setErrorMessage(null)
         setErrorTitle('Required')
+
+        if (currentStep === 1 && form.data.phone_number.length !== 11) {
+            showFormError('Required', 'Phone number must contain exactly 11 digits.', 1)
+            return
+        }
 
         if (currentStep === 3) {
             if (!chosenFile('cover_image')) {
@@ -499,13 +505,12 @@ export default function AddFarm({ auth, zones = [], flash }) {
                                             <label className="mb-2 block text-xs text-[#6B7280]" htmlFor="phone_number">
                                                 Phone Number <span className="text-[#E20E28]">*</span>
                                             </label>
-                                            <input
+                                            <PhoneNumberInput
                                                 id="phone_number"
-                                                type="tel"
                                                 required
                                                 className={`${inputClass} ${form.errors.phone_number ? 'border-red-400' : ''}`}
                                                 value={form.data.phone_number}
-                                                onChange={(e) => form.setData('phone_number', e.target.value)}
+                                                onValueChange={(value) => form.setData('phone_number', value)}
                                                 style={{ boxShadow: 'none' }}
                                             />
                                             {form.errors.phone_number && (
