@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { requestCurrentPosition } from '../utils/currentLocation'
+import { requestCurrentPosition, locationFailureMessage } from '../utils/currentLocation'
 
 /**
  * ZoneDrawMap – draw a zone boundary (polygon) on a Google Map.
@@ -14,7 +14,7 @@ import { requestCurrentPosition } from '../utils/currentLocation'
  * - className: wrapper class
  * - active: when true, triggers a map resize (use after modal open animation)
  */
-const DEFAULT_CENTER = { lat: 14.5995, lng: 120.9842 }
+const DEFAULT_CENTER = { lat: 12.88, lng: 121.77 }
 const DEFAULT_ZOOM = 12
 
 function getPolygonCentroid(path) {
@@ -102,6 +102,7 @@ export default function ZoneDrawMap({
   active = true,
   areaNoun = 'zone',
 }) {
+  const [locationNotice, setLocationNotice] = useState("")
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const polygonRef = useRef(null)
@@ -304,7 +305,7 @@ export default function ZoneDrawMap({
 
     const map = new window.google.maps.Map(mapRef.current, {
       center,
-      zoom: DEFAULT_ZOOM,
+      zoom: hasInitial ? DEFAULT_ZOOM : 5,
       mapTypeControl: true,
       streetViewControl: false,
       fullscreenControl: true,
@@ -320,19 +321,27 @@ export default function ZoneDrawMap({
     }
 
     const fitted = fitMapToContent(map, hasInitial ? initialBoundary : [])
+    setLocationNotice("")
     let cancelCurrentLocation = false
     let userMovedMap = false
     const dragListener = map.addListener('dragstart', () => {
+      setLocationNotice("")
       userMovedMap = true
     })
     if (!fitted) {
+      setLocationNotice("Finding your location...")
       requestCurrentPosition()
         .then((pos) => {
-          if (cancelCurrentLocation || userMovedMap || mapInstanceRef.current !== map) return
+          if (cancelCurrentLocation || mapInstanceRef.current !== map) return
+          setLocationNotice("")
+          if (polygonRef.current || draftMarkersRef.current.length || userMovedMap) return
           map.setCenter(pos)
           map.setZoom(DEFAULT_ZOOM)
         })
-        .catch(() => {})
+        .catch((error) => {
+          if (cancelCurrentLocation || mapInstanceRef.current !== map) return
+          setLocationNotice(userMovedMap || polygonRef.current || draftMarkersRef.current.length ? "" : locationFailureMessage(error))
+        })
     }
 
     return () => {
@@ -531,6 +540,7 @@ export default function ZoneDrawMap({
             role="application"
             aria-label={`Map to draw ${areaNoun} boundary`}
           />
+          {locationNotice && <small role="status" className="d-block text-muted">{locationNotice}</small>}
           <p className="mt-1 mb-0 small text-muted">
             {otherZones.length > 0 && (
               <span className="d-block">

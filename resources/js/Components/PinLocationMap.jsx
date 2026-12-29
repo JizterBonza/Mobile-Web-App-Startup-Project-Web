@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { requestCurrentPosition } from '../utils/currentLocation'
+import { requestCurrentPosition, locationFailureMessage } from '../utils/currentLocation'
 
 /**
  * PinLocationMap Component
@@ -126,7 +126,7 @@ function createShopLabelOverlay(map, position, shopName) {
   return overlay
 }
 
-const DEFAULT_CENTER = { lat: 14.5995, lng: 120.9842 } // Manila area
+const DEFAULT_CENTER = { lat: 12.88, lng: 121.77 }
 const DEFAULT_ZOOM = 14
 
 /** Avoid treating '' as 0 — empty form values must not become a fake pin at (0,0). */
@@ -152,6 +152,7 @@ export default function PinLocationMap({
   zones = [],
   shopLocations = [],
 }) {
+  const [locationNotice, setLocationNotice] = useState("")
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
   const markerRef = useRef(null)
@@ -318,7 +319,7 @@ export default function PinLocationMap({
 
     const map = new window.google.maps.Map(mapRef.current, {
       center,
-      zoom: DEFAULT_ZOOM,
+      zoom: hasInitial ? DEFAULT_ZOOM : 5,
       mapTypeControl: true,
       streetViewControl: false,
       fullscreenControl: true,
@@ -328,19 +329,27 @@ export default function PinLocationMap({
 
     mapInstanceRef.current = map
 
+    setLocationNotice("")
     let cancelCurrentLocation = false
     let userMovedMap = false
     const dragListener = map.addListener('dragstart', () => {
+      setLocationNotice("")
       userMovedMap = true
     })
     if (!hasInitial) {
+      setLocationNotice("Finding your location...")
       requestCurrentPosition()
         .then((pos) => {
-          if (cancelCurrentLocation || userMovedMap || mapInstanceRef.current !== map) return
+          if (cancelCurrentLocation || mapInstanceRef.current !== map) return
+          setLocationNotice("")
+          if (markerRef.current || userMovedMap) return
           map.setCenter(pos)
           map.setZoom(DEFAULT_ZOOM)
         })
-        .catch(() => {})
+        .catch((error) => {
+          if (cancelCurrentLocation || mapInstanceRef.current !== map) return
+          setLocationNotice(userMovedMap || markerRef.current ? "" : locationFailureMessage(error))
+        })
     }
 
     if (hasInitial) {
@@ -532,6 +541,7 @@ export default function PinLocationMap({
           </p>
         </>
       )}
+      {locationNotice && <small role="status" className="d-block text-muted">{locationNotice}</small>}
       {(mapError || error) && (
         <span className="invalid-feedback d-block">{mapError || error}</span>
       )}

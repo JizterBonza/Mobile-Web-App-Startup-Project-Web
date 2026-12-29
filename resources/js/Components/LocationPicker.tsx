@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { MapPin, Search } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { requestCurrentPosition } from "../utils/currentLocation";
+import { requestCurrentPosition, locationFailureMessage } from "../utils/currentLocation";
 
 // Fix for default marker icon issue in Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -30,19 +30,20 @@ export function LocationPicker({ onLocationSelect, initialPosition }: LocationPi
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const [locationNotice, setLocationNotice] = useState("")
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const hasInitialPosition = Array.isArray(initialPosition) && initialPosition.length === 2;
   const defaultCenter: [number, number] = hasInitialPosition
     ? initialPosition
-    : [14.5995, 120.9842]; // Manila, Philippines — used until geolocation returns
+    : [12.88, 121.77];
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
     // Initialize the map
-    const map = L.map(mapContainerRef.current).setView(defaultCenter, 13);
+    const map = L.map(mapContainerRef.current).setView(defaultCenter, hasInitialPosition ? 13 : 5);
 
     // Add tile layer
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -67,18 +68,26 @@ export function LocationPicker({ onLocationSelect, initialPosition }: LocationPi
 
     mapRef.current = map;
 
+    setLocationNotice("")
     let cancelCurrentLocation = false;
     let userMovedMap = false;
     map.on("dragstart", () => {
+      setLocationNotice("")
       userMovedMap = true;
     });
     if (!hasInitialPosition) {
+      setLocationNotice("Finding your location...")
       requestCurrentPosition()
         .then(({ lat, lng }) => {
-          if (cancelCurrentLocation || userMovedMap || mapRef.current !== map) return;
+          if (cancelCurrentLocation || mapRef.current !== map) return
+          setLocationNotice("")
+          if (markerRef.current || userMovedMap) return;
           map.setView([lat, lng], 15);
         })
-        .catch(() => {});
+        .catch((error) => {
+          if (cancelCurrentLocation || mapRef.current !== map) return
+          setLocationNotice(userMovedMap || markerRef.current ? "" : locationFailureMessage(error))
+        });
     }
 
     // Cleanup
@@ -239,6 +248,7 @@ export function LocationPicker({ onLocationSelect, initialPosition }: LocationPi
         </div>
       </div>
 
+      {locationNotice && <small role="status" className="d-block text-muted">{locationNotice}</small>}
       {error && (
         <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg">
           <p className="text-xs text-red-600">{error}</p>
