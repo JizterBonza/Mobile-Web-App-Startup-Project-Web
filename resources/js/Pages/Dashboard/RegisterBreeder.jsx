@@ -2,7 +2,7 @@ import PhoneNumberInput from './PhoneNumberInput'
 import useRegistrationEmail from '../../hooks/useRegistrationEmail'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Head, useForm, router } from '@inertiajs/react'
-import { Check, Star } from 'lucide-react'
+import { ArrowLeft, Check, Star } from 'lucide-react'
 import KlasmeytDashboardLayout from '../../Layouts/KlasmeytDashboardLayout'
 import SuperAdminKlasmeytLayout from '../../Layouts/SuperAdminKlasmeytLayout'
 import PinLocationMap from '../../Components/PinLocationMap'
@@ -266,7 +266,17 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
         <RegisterBreederShell auth={auth}>
             <Head title="Register a Breeder" />
 
-            <div className="mx-auto max-w-4xl">
+            <button
+                type="button"
+                onClick={() => router.visit(accountsUrl)}
+                className="absolute left-6 top-6 z-10 rounded-lg border border-[#E5E7EB] bg-white p-3 transition-all hover:bg-[#F9FAFB] group"
+                aria-label="Back to Accounts"
+                title="Back to Accounts"
+            >
+                <ArrowLeft className="h-5 w-5 text-[#6B7280] group-hover:text-[#102059]" />
+            </button>
+
+            <div className="mx-auto max-w-4xl pt-16 xl:pt-12">
                 <div className="mb-6">
                     <h1 className="text-2xl font-bold text-[#111827]">Register a Breeder</h1>
                     <p className="mt-1 text-sm text-[#6B7280]">Register a breeder and its farm.</p>
@@ -315,7 +325,7 @@ export default function RegisterBreeder({ auth, zones = [], flash }) {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit}>
+                <form autoComplete="off" onSubmit={handleSubmit}>
                     {currentStep === 1 && (
                         <section className="rounded-xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:p-8">
                             <h2 className="mb-6 border-b border-[#E5E7EB] pb-4 text-base font-semibold text-[#111827]">
