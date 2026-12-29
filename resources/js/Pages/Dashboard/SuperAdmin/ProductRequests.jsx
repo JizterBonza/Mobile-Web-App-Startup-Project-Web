@@ -14,16 +14,19 @@ export default function ProductRequests({ auth, requests = [], requestsBase, fla
     const [showSuccessAlert, setShowSuccessAlert] = useState(true)
 
     const [optionsById, setOptionsById] = useState({})
+    const [reviewId, setReviewId] = useState(null)
 
     const toggleExpand = (id) => setExpandedId(prev => (prev === id ? null : id))
 
     const handleApprove = (id) => {
         if (!confirm('Approve this product registration request?')) return
+        setReviewId(id)
         router.post(`${requestsBase}/${id}/approve`, optionsById[id] ? { selling_options: optionsById[id] } : {}, { preserveScroll: true })
     }
 
     const handleReject = (id) => {
         if (!confirm('Reject this product registration request?')) return
+        setReviewId(id)
         router.post(`${requestsBase}/${id}/reject`, {}, { preserveScroll: true })
     }
 
@@ -137,8 +140,13 @@ export default function ProductRequests({ auth, requests = [], requestsBase, fla
                                             <CatalogSellingOptions presets={sellingOptionPresets} form={{
                                                 data: { selling_options: optionsById[req.id] ?? req.selling_options },
                                                 setData: (_, sellingOptions) => setOptionsById(previous => ({ ...previous, [req.id]: sellingOptions })),
-                                                errors,
+                                                errors: reviewId === req.id ? errors : {},
                                             }} />
+                                            {reviewId === req.id && errors.error && (
+                                                <p role="alert" className="mb-3 text-sm font-medium text-red-700">
+                                                    {errors.error}
+                                                </p>
+                                            )}
                                             <div className="flex flex-wrap justify-end gap-3">
                                                 <button
                                                     type="button"
