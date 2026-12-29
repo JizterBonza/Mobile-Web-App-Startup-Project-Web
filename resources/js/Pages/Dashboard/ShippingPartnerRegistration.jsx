@@ -293,7 +293,7 @@ export default function ShippingPartnerRegistration({ auth }) {
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} className="rounded-lg border border-[#E5E7EB] bg-white p-8">
+                        <form autoComplete="off" onSubmit={handleSubmit} className="rounded-lg border border-[#E5E7EB] bg-white p-8">
                             {currentStep === 1 && (
                                 <div className="space-y-6">
                                     <h2 className="mb-6 text-2xl font-bold text-[#102059]">Account Information</h2>

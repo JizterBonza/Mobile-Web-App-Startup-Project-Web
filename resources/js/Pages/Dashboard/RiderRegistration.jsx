@@ -322,7 +322,7 @@ export default function RiderRegistration({ auth, zones = [] }) {
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} className="rounded-lg border border-[#E5E7EB] bg-white p-8">
+                        <form autoComplete="off" onSubmit={handleSubmit} className="rounded-lg border border-[#E5E7EB] bg-white p-8">
                             {currentStep === 1 && (
                                 <div className="space-y-6">
                                     <h2 className="mb-6 text-2xl font-bold text-[#102059]">Account Information</h2>
@@ -405,6 +405,7 @@ export default function RiderRegistration({ auth, zones = [] }) {
                                                 Password <span className="text-[#E20E28]">*</span>
                                             </label>
                                             <PasswordInput
+                                                autoComplete="new-password"
                                                 className={inputClass}
                                                 value={form.data.password}
                                                 onChange={(e) => form.setData('password', e.target.value)}
@@ -416,6 +417,7 @@ export default function RiderRegistration({ auth, zones = [] }) {
                                                 Confirm password <span className="text-[#E20E28]">*</span>
                                             </label>
                                             <PasswordInput
+                                                autoComplete="new-password"
                                                 className={inputClass}
                                                 value={form.data.password_confirmation}
                                                 onChange={(e) => form.setData('password_confirmation', e.target.value)}
