@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Events\ShopListingsChanged;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -45,6 +46,12 @@ class Item extends Model
 
     protected static function booted(): void
     {
+        static::updated(function (Item $item) {
+            if ($item->shop_id && $item->wasChanged('item_quantity')) {
+                ShopListingsChanged::forShops([$item->shop_id]);
+            }
+        });
+
         static::retrieved(function (Item $item) {
             ProductCatalog::overlayEloquentItem($item);
         });

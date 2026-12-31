@@ -1,4 +1,6 @@
 import { useOrderUpdates } from '../../hooks/useOrderUpdates'
+import { subscribePrivate } from '../../echo'
+import { scheduleMessagingReload } from '../../messaging/scheduleMessagingReload'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import {
@@ -882,6 +884,11 @@ export default function AgrivetStoreInformation({
   const isOwnerManager = auth?.user?.user_type === 'owner_manager'
   const isVendor = auth?.user?.user_type === 'vendor'
   useOrderUpdates([isVendor && shop?.id && 'shop.' + shop.id])
+  useEffect(() => {
+    if (!shop?.id || (!isVendor && !isOwnerManager)) return
+    const refreshListings = () => scheduleMessagingReload(['products', 'product_catalog'])
+    return subscribePrivate('shop.' + shop.id, { '.listings.changed': refreshListings }, refreshListings)
+  }, [shop?.id, isVendor, isOwnerManager])
   const agrivetInactive = String(agrivet?.status || '').toLowerCase() === 'inactive'
   const canManageStoreStatus = !isVendor && !agrivetInactive
   const visibleTabs = isVendor ? vendorTabOrder : tabOrder

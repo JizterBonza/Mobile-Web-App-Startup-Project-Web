@@ -884,6 +884,12 @@ class AgrivetController extends Controller
         }
 
         $restockBlockedByItemId = ProductCatalog::restockBlockedFlagsForItems($shopItems);
+        // Preserve manually deactivated listings and the underlying stock history.
+        $shopItems = $shopItems->reject(fn ($item) =>
+            strtolower($item->item_status ?? 'active') === 'active'
+            && ($restockBlockedByItemId[$item->id] ?? false)
+            && $item->item_quantity <= 0
+        )->values();
 
         $listingOptionsByItem = \App\Models\ItemSellingOption::whereIn('item_id', $shopItems->pluck('id'))
             ->where('is_enabled', true)->with('catalogOption')->get()->groupBy('item_id');
