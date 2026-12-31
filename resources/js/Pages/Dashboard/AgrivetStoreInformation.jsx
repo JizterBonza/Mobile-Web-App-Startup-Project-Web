@@ -1,4 +1,6 @@
 import { useOrderUpdates } from '../../hooks/useOrderUpdates'
+import { subscribePrivate } from '../../echo'
+import { scheduleMessagingReload } from '../../messaging/scheduleMessagingReload'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import {
@@ -882,6 +884,11 @@ export default function AgrivetStoreInformation({
   const isOwnerManager = auth?.user?.user_type === 'owner_manager'
   const isVendor = auth?.user?.user_type === 'vendor'
   useOrderUpdates([isVendor && shop?.id && 'shop.' + shop.id])
+  useEffect(() => {
+    if (!shop?.id || (!isVendor && !isOwnerManager)) return
+    const refreshListings = () => scheduleMessagingReload(['products', 'product_catalog'])
+    return subscribePrivate('shop.' + shop.id, { '.listings.changed': refreshListings }, refreshListings)
+  }, [shop?.id, isVendor, isOwnerManager])
   const agrivetInactive = String(agrivet?.status || '').toLowerCase() === 'inactive'
   const canManageStoreStatus = !isVendor && !agrivetInactive
   const visibleTabs = isVendor ? vendorTabOrder : tabOrder
@@ -1669,7 +1676,13 @@ export default function AgrivetStoreInformation({
         ])
       )
 
-      return products.map((product) => {
+      // Keep manual deactivations intact so enabling the catalog product restores its previous status.
+      const visibleProducts = products.filter((product) =>
+        (product.item_status || 'active').toLowerCase() !== 'active' ||
+        product.can_restock !== false ||
+        Number(product.item_quantity ?? 0) > 0
+      )
+      return visibleProducts.map((product) => {
         const images = Array.isArray(product.item_images) ? product.item_images : []
         const photos = images.length > 0 ? images.map(resolveCatalogImageUrl) : []
         const unit = [product.weight, product.metric].filter(Boolean).join(' ') || 'unit'

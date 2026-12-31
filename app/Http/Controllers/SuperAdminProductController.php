@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\ShopListingsChanged;
 use App\Http\Controllers\Concerns\CreatesProductCatalogEntry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -283,14 +284,14 @@ class SuperAdminProductController extends Controller
         $status = $catalog->status;
 
         $shopListings = DB::transaction(function () use ($catalog, $oldValues, $name) {
-            $direct = DB::table('items')->where('product_catalog_id', $catalog->id)->count();
+            $direct = DB::table('items')->where('product_catalog_id', $catalog->id)->distinct()->pluck('shop_id');
             $bundles = DB::table('items')
                 ->whereNotNull('bundle_catalog_ids')
                 ->where(function ($query) use ($catalog) {
                     $query->whereJsonContains('bundle_catalog_ids', $catalog->id)
                         ->orWhereJsonContains('bundle_catalog_ids', (string) $catalog->id);
                 })
-                ->count();
+                ->distinct()->pluck('shop_id');
 
             $catalog->update(['status' => ProductCatalog::STATUS_DELETED]);
 
@@ -302,7 +303,10 @@ class SuperAdminProductController extends Controller
                 $catalog->fresh()->toArray()
             );
 
-            return $direct + $bundles;
+            $shopIds = $direct->merge($bundles)->unique()->values()->all();
+            ShopListingsChanged::forShops($shopIds);
+
+            return count($shopIds);
         });
 
         $message = $shopListings > 0

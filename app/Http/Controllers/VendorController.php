@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\ShopListingsChanged;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -628,6 +629,7 @@ class VendorController extends Controller
         DB::table('items')
             ->where('id', $id)
             ->update($updateData);
+        ShopListingsChanged::forShops([$shop->id]);
 
         $item = Item::find($id);
         ActivityLog::log('updated', "Product updated: {$item->item_name}", $item, $oldProductValues, $item->toArray());
@@ -755,6 +757,8 @@ class VendorController extends Controller
                 'item_quantity' => $request->item_quantity,
                 'updated_at' => now(),
             ]);
+
+        ShopListingsChanged::forShops([$shop->id]);
 
         return redirect()->route('dashboard.vendor.inventory.index')
             ->with('success', 'Inventory updated successfully.');
