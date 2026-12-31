@@ -1669,7 +1669,13 @@ export default function AgrivetStoreInformation({
         ])
       )
 
-      return products.map((product) => {
+      // Keep manual deactivations intact so enabling the catalog product restores its previous status.
+      const visibleProducts = products.filter((product) =>
+        (product.item_status || 'active').toLowerCase() !== 'active' ||
+        product.can_restock !== false ||
+        Number(product.item_quantity ?? 0) > 0
+      )
+      return visibleProducts.map((product) => {
         const images = Array.isArray(product.item_images) ? product.item_images : []
         const photos = images.length > 0 ? images.map(resolveCatalogImageUrl) : []
         const unit = [product.weight, product.metric].filter(Boolean).join(' ') || 'unit'
